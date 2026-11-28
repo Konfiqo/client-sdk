@@ -18,6 +18,9 @@
   `agreements_changed`; load the agreements again and ask the buyer to
   accept them.
 - `Order.agreements` holds the documents the buyer accepted.
+- New `blog.list({ page?, pageSize? })` and `blog.get(slug)` with the types
+  `BlogPostSummary`, `BlogPost` and `BlogPostList`. An unknown post rejects
+  with the new code `blog_post_not_found`.
 - `Store.company` (`StoreCompany`): title, address, tax office, tax number,
   MERSIS number and KEP address.
 - New error codes `legal_not_confirmed`, `agreements_changed` and

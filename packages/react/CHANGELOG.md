@@ -9,6 +9,8 @@
 - **Breaking:** the SDK's `Store.legal` is removed (see the SDK changelog);
   `useStore()` now returns `company`. Requires `@konfiqo/storefront-sdk`
   `^0.7.0`.
+- Documented rendering a blog post body (`client.blog.get(slug).tree`)
+  with `renderContent`.
 
 ## 0.6.2
 

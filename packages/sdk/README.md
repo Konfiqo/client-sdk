@@ -187,6 +187,8 @@ Path arguments (slugs, ids) that are empty, `.` or `..` reject with a
 | `categories.list()`                                                           | `GET /v1/categories`                 | `{ items: Category[] }` (active tree, sorted)                                                                                      |
 | `products.list({ category?, q?, page?, pageSize? })`                          | `GET /v1/products`                   | `{ items: Product[], pagination }` (`pageSize` 1–100, default 20)                                                                  |
 | `products.get(slug)`                                                          | `GET /v1/products/:slug`             | `Product`                                                                                                                          |
+| `blog.list({ page?, pageSize? })`                                             | `GET /v1/blog`                       | `{ items: BlogPostSummary[], pagination }` (newest first, `pageSize` 1–50, default 12)                                             |
+| `blog.get(slug)`                                                              | `GET /v1/blog/:slug`                 | `BlogPost`: the summary fields, `metaDescription` and the body `tree`                                                              |
 | `carts.create()`                                                              | `POST /v1/carts`                     | `Cart`                                                                                                                             |
 | `carts.get(cartId)`                                                           | `GET /v1/carts/:id`                  | `Cart`                                                                                                                             |
 | `carts.addLine(cartId, { variantId, quantity, personalization? })`            | `POST /v1/carts/:id/lines`           | `Cart`                                                                                                                             |
@@ -452,6 +454,23 @@ const mount = mountPayment(document.getElementById('payment')!, result, {
   the provider's script and frame origins.
 - **redirect**: `window.location.assign(url)`; only `http(s)` URLs.
 - **closed**: calls `onClosed(page)` and returns `{ kind: 'closed', page }`.
+
+## Blog
+
+`blog.list` pages through the published posts, newest first. A post
+carries `slug`, `title`, `summary`, `coverImage`, `coverImageUrl`,
+`publishedAt` and `updatedAt`. `blog.get(slug)` adds `metaDescription`
+(the summary when the seller wrote none) and `tree`, the body as a Markdoc
+tree you render like store content. An unknown, draft or not yet published
+post rejects with `blog_post_not_found`.
+
+`coverImageUrl` is relative (`/v1/media/<key>?pk=<key>`): prefix the API
+origin, or use `client.media.url(post.coverImage)`.
+
+```ts
+const { items, pagination } = await sf.blog.list({ page: 1, pageSize: 12 });
+const post = await sf.blog.get(items[0].slug);
+```
 
 ## Legal texts and agreements
 

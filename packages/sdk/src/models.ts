@@ -98,6 +98,45 @@ export interface StoreContent {
   tree: ContentNode;
 }
 
+/** A blog post as listed (no body). */
+export interface BlogPostSummary {
+  /** URL slug; the argument of `blog.get`. */
+  slug: string;
+  title: string;
+  /** Short teaser text. */
+  summary: string;
+  /** Storage key of the cover image, or null. */
+  coverImage: string | null;
+  /**
+   * Media URL of `coverImage`, **relative** (`/v1/media/<key>?pk=<key>`):
+   * prefix the API origin, or use `client.media.url(post.coverImage)`.
+   */
+  coverImageUrl: string | null;
+  /** When the post went live (ISO 8601). */
+  publishedAt: string;
+  /** When the post last changed (ISO 8601). */
+  updatedAt: string;
+}
+
+/** A blog post with its body. */
+export interface BlogPost extends BlogPostSummary {
+  /** Description for search engines. The summary when none was written. */
+  metaDescription: string;
+  /** `Markdoc.transform` output (plain objects). Render with `<Content>`. */
+  tree: ContentNode;
+}
+
+/** `GET /v1/blog`: a page of posts, newest first. */
+export interface BlogPostList {
+  items: BlogPostSummary[];
+  pagination: {
+    page: number;
+    pageSize: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
 /** A legal text kept with a cart or an order: the text the buyer was shown. */
 export interface LegalDocument {
   /** Content key, one of {@link LEGAL_KEYS}. */

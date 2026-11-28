@@ -80,6 +80,7 @@ export type StorefrontApiErrorCode =
   | 'catalog_unavailable'
   | 'product_not_found'
   | 'content_not_found'
+  | 'blog_post_not_found'
   | 'cart_not_found'
   | 'variant_not_found'
   | 'line_not_found'
@@ -160,6 +161,7 @@ const API_CODES: ReadonlySet<string> = new Set<StorefrontApiErrorCode>([
   'catalog_unavailable',
   'product_not_found',
   'content_not_found',
+  'blog_post_not_found',
   'cart_not_found',
   'variant_not_found',
   'line_not_found',

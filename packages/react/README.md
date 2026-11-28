@@ -80,6 +80,22 @@ In the Next.js App Router, prefer reading the catalog **on the server**
 with the SDK directly (cacheable, no `Origin`); the hooks are for client
 components.
 
+## Blog
+
+Read posts with `client.blog.list()` and `client.blog.get(slug)` on the
+server, and render the body with `renderContent`. The `tree` of a post is
+the same tree that `<Content>` renders.
+
+```tsx
+import { renderContent } from '@konfiqo/storefront-react';
+
+const post = await client.blog.get(slug);
+return <article>{renderContent(post.tree)}</article>;
+```
+
+`renderContent` needs a `<StorefrontProvider>` for the default components
+(`ProductGrid`, `Image` and others).
+
 ## `useCart()`
 
 ```tsx

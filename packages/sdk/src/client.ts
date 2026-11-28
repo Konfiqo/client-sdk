@@ -2,6 +2,8 @@ import { StorefrontError, errorFromResponse } from './errors';
 import type {
   AddLineInput,
   AddressInput,
+  BlogPost,
+  BlogPostList,
   Account,
   AccountProfileInput,
   AccountSession,
@@ -153,6 +155,19 @@ export interface StorefrontClient {
   readonly store: {
     /** `GET /v1/store`: name, language, currency, logo, theme, contact, company details, shipping rules. */
     get(options?: RequestOptions): Promise<Store>;
+  };
+  /** Blog posts. Only published posts whose time has come are served. */
+  readonly blog: {
+    /**
+     * `GET /v1/blog`: a page of posts, newest first. `pageSize` is 1 to 50
+     * (default 12). A page past the end answers an empty `items`.
+     */
+    list(
+      query?: { page?: number; pageSize?: number },
+      options?: RequestOptions,
+    ): Promise<BlogPostList>;
+    /** `GET /v1/blog/:slug`. Rejects with `blog_post_not_found`. */
+    get(slug: string, options?: RequestOptions): Promise<BlogPost>;
   };
   /** Categories. */
   readonly categories: {
@@ -533,6 +548,18 @@ export function createStorefrontClient(
       get<StoreContent>(() => `/v1/content/${seg(key)}`, o),
     store: {
       get: (o) => get<Store>(() => '/v1/store', o),
+    },
+    blog: {
+      list: (query = {}, o) =>
+        get<BlogPostList>(() => {
+          const params = new URLSearchParams();
+          if (query.page !== undefined) params.set('page', String(query.page));
+          if (query.pageSize !== undefined)
+            params.set('pageSize', String(query.pageSize));
+          const qs = params.toString();
+          return `/v1/blog${qs ? `?${qs}` : ''}`;
+        }, o),
+      get: (slug, o) => get<BlogPost>(() => `/v1/blog/${seg(slug)}`, o),
     },
     categories: {
       list: (o) => get<CategoryList>(() => '/v1/categories', o),

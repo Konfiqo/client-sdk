@@ -6,6 +6,9 @@ import {
   isStorefrontError,
   StorefrontError,
   type AnyStorefrontError,
+  type BlogPost,
+  type BlogPostList,
+  type BlogPostSummary,
   type CartAgreements,
   type CheckoutOptions,
   type LegalDocument,
@@ -13,6 +16,7 @@ import {
   type Order,
   type Store,
   type StoreCompany,
+  type StoreContent,
   type StorefrontClientOptions,
 } from './index';
 
@@ -129,6 +133,30 @@ describe('routes', () => {
       call: (c) => c.getContent('home.hero'),
       method: 'GET',
       path: '/v1/content/home.hero',
+    },
+    {
+      name: 'blog.list (no query)',
+      call: (c) => c.blog.list(),
+      method: 'GET',
+      path: '/v1/blog',
+    },
+    {
+      name: 'blog.list (page only)',
+      call: (c) => c.blog.list({ page: 3 }),
+      method: 'GET',
+      path: '/v1/blog?page=3',
+    },
+    {
+      name: 'blog.list (query)',
+      call: (c) => c.blog.list({ page: 2, pageSize: 12 }),
+      method: 'GET',
+      path: '/v1/blog?page=2&pageSize=12',
+    },
+    {
+      name: 'blog.get',
+      call: (c) => c.blog.get('yaz/ü'),
+      method: 'GET',
+      path: '/v1/blog/yaz%2F%C3%BC',
     },
     {
       name: 'carts.create',
@@ -539,6 +567,7 @@ describe('errors', () => {
     { error: 'cart_not_found', status: 404 },
     { error: 'catalog_unavailable', status: 503 },
     { error: 'product_not_found', status: 404 },
+    { error: 'blog_post_not_found', status: 404 },
     { error: 'variant_not_found', status: 404 },
     {
       error: 'insufficient_stock',
@@ -1336,5 +1365,54 @@ describe('REOPEN_AGREEMENTS_HASH', () => {
     expect(JSON.parse(calls[0]!.body!)).toEqual({
       agreementsHash: REOPEN_AGREEMENTS_HASH,
     });
+  });
+});
+
+describe('blog', () => {
+  const summary: BlogPostSummary = {
+    slug: 'hello',
+    title: 'Hello',
+    summary: 'A post',
+    coverImage: 'blog/hello.jpg',
+    coverImageUrl: '/v1/media/blog/hello.jpg?pk=pk',
+    publishedAt: '2026-11-01T09:00:00.000Z',
+    updatedAt: '2026-11-02T09:00:00.000Z',
+  };
+
+  it('returns the list as sent', async () => {
+    const body = {
+      items: [summary],
+      pagination: { page: 1, pageSize: 12, total: 1, totalPages: 1 },
+    };
+    const { client } = setup(() => json(200, body));
+    const out = await client.blog.list();
+    expect(out).toEqual(body);
+    expectTypeOf(out).toEqualTypeOf<BlogPostList>();
+  });
+
+  it('returns a post with its tree', async () => {
+    const { client } = setup(() =>
+      json(200, { ...summary, metaDescription: 'm', tree: 'x' }),
+    );
+    const out = await client.blog.get('hello');
+    expect(out.metaDescription).toBe('m');
+    expectTypeOf(out).toEqualTypeOf<BlogPost>();
+    expectTypeOf<BlogPost['tree']>().toEqualTypeOf<StoreContent['tree']>();
+    expectTypeOf<BlogPostSummary['coverImage']>().toEqualTypeOf<
+      string | null
+    >();
+  });
+
+  it('rejects an unknown post with blog_post_not_found', async () => {
+    const { client } = setup(() =>
+      json(404, {
+        statusCode: 404,
+        error: 'blog_post_not_found',
+        message: 'Blog post not found',
+      }),
+    );
+    const e = await rejection(client.blog.get('nope'));
+    expect(e.code).toBe('blog_post_not_found');
+    expect(e.status).toBe(404);
   });
 });

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.8.0
 
 - `Store.marketingConsent` (`MarketingConsentText`): the consent text to show
   next to an unticked box, with its `version`. Absent on older APIs: treat as

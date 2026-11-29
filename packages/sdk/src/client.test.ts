@@ -419,6 +419,58 @@ describe('trusted storefront key', () => {
   });
 });
 
+describe('marketing consent and buyer user agent', () => {
+  const customer = {
+    email: 'a@b.co',
+    name: 'Ayşe',
+    surname: 'Yılmaz',
+    phone: '0532 123 45 67',
+  };
+
+  it('setCustomer sends marketingConsent and consentTextVersion in the body', async () => {
+    const { client, calls } = setup();
+    await client.carts.setCustomer('c1', {
+      ...customer,
+      marketingConsent: true,
+      consentTextVersion: 'v1-tr',
+    });
+    expect(JSON.parse(calls[0]!.body!)).toEqual({
+      ...customer,
+      marketingConsent: true,
+      consentTextVersion: 'v1-tr',
+    });
+  });
+
+  it('a keyed client sends x-konfiqo-buyer-user-agent', async () => {
+    const { client, calls } = setup(undefined, {
+      serverKey: 'sk_store',
+      buyerIp: '203.0.113.9',
+      buyerUserAgent: ' Mozilla/5.0 (Test) ',
+    });
+    await client.store.get();
+    expect(calls[0]!.headers).toMatchObject({
+      'x-konfiqo-buyer-user-agent': 'Mozilla/5.0 (Test)',
+    });
+    const trusted = setup(undefined, {
+      trustedStorefrontKey: 'sk_trusted',
+      buyerIp: '203.0.113.9',
+      buyerUserAgent: 'Mozilla/5.0 (Test)',
+    });
+    await trusted.client.store.get();
+    expect(trusted.calls[0]!.headers).toMatchObject({
+      'x-konfiqo-buyer-user-agent': 'Mozilla/5.0 (Test)',
+    });
+  });
+
+  it('an unkeyed client never sends it even when buyerUserAgent is set', async () => {
+    const { client, calls } = setup(undefined, {
+      buyerUserAgent: 'Mozilla/5.0 (Test)',
+    });
+    await client.store.get();
+    expect(calls[0]!.headers).not.toHaveProperty('x-konfiqo-buyer-user-agent');
+  });
+});
+
 describe('server key', () => {
   afterEach(() => {
     vi.unstubAllGlobals();

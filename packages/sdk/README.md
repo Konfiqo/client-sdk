@@ -159,15 +159,16 @@ Native) are refused too; keep the trusted key in a plain server process.
 
 ## Client options
 
-| Option                 | Default        |                                                            |
-| ---------------------- | -------------- | ---------------------------------------------------------- |
-| `baseUrl`              | none           | `https://<store domain>/api`, or `/api` on the same origin |
-| `publishableKey`       | none           | `pk_live_…` / `pk_test_…`                                  |
-| `fetch`                | global `fetch` | any `fetch`-compatible function                            |
-| `timeoutMs`            | `15000`        | per request; on expiry the request is aborted → `timeout`  |
-| `trustedStorefrontKey` | none           | server only, see above                                     |
-| `serverKey`            | none           | server only, see Server usage                              |
-| `buyerIp`              | none           | required with `serverKey` or `trustedStorefrontKey`        |
+| Option                 | Default        |                                                                |
+| ---------------------- | -------------- | -------------------------------------------------------------- |
+| `baseUrl`              | none           | `https://<store domain>/api`, or `/api` on the same origin     |
+| `publishableKey`       | none           | `pk_live_…` / `pk_test_…`                                      |
+| `fetch`                | global `fetch` | any `fetch`-compatible function                                |
+| `timeoutMs`            | `15000`        | per request; on expiry the request is aborted → `timeout`      |
+| `trustedStorefrontKey` | none           | server only, see above                                         |
+| `serverKey`            | none           | server only, see Server usage                                  |
+| `buyerIp`              | none           | required with `serverKey` or `trustedStorefrontKey`            |
+| `buyerUserAgent`       | none           | optional; sent only with `serverKey` or `trustedStorefrontKey` |
 
 **`pk_test_` is not a test mode**: it places real orders against the
 tenant's payment connection. Test against a store whose payments are in the

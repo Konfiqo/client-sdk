@@ -219,6 +219,21 @@ export interface Store {
    * versions: treat every host as a custom domain.)
    */
   defaultDomainSuffix?: string;
+  /**
+   * The marketing consent text the checkout shows next to an unticked box,
+   * with its version (`v1-tr`, `v1-en`). Send `version` as
+   * `consentTextVersion` when the buyer ticks the box. Null when the store
+   * asks for no consent. (Absent from older API versions: treat as null.)
+   */
+  marketingConsent?: MarketingConsentText | null;
+}
+
+/** The marketing consent text served in `Store.marketingConsent`. */
+export interface MarketingConsentText {
+  /** Version of the text; send it with a tick as `consentTextVersion`. */
+  version: string;
+  /** The text to show next to the box, in the store's language. */
+  text: string;
 }
 
 // ---------------------------------------------------------------- catalog
@@ -498,6 +513,20 @@ export interface CustomerInput {
    * one already on the cart is kept.
    */
   identityNumber?: string;
+  /**
+   * Whether the buyer ticked the marketing consent box. Never pre-tick it:
+   * the box starts unticked and only the buyer's own action sets it. Omitted
+   * or `false` records no consent. With `true`, also send
+   * `consentTextVersion`.
+   */
+  marketingConsent?: boolean;
+  /**
+   * The `version` of `store.marketingConsent` that was shown next to the
+   * tick. Required with `marketingConsent: true`: a missing or unknown
+   * version is refused as `invalid_request` with
+   * `path: "consentTextVersion"`.
+   */
+  consentTextVersion?: string;
 }
 
 /** Body of `carts.setAddress`. */

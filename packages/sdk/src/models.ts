@@ -222,8 +222,8 @@ export interface Store {
   /**
    * The marketing consent text the checkout shows next to an unticked box,
    * with its version (`v1-tr`, `v1-en`). Send `version` as
-   * `consentTextVersion` when the buyer ticks the box. Null when the store
-   * asks for no consent. (Absent from older API versions: treat as null.)
+   * `consentTextVersion` when the buyer ticks the box. Absent on older
+   * API versions. Treat absent or null as "show no checkbox".
    */
   marketingConsent?: MarketingConsentText | null;
 }

@@ -14,10 +14,10 @@ import {
 } from '@konfiqo/storefront-sdk';
 import { CartStore, defaultCartStorage } from './cart-store';
 
-/** Client options the provider accepts: no secret keys, no buyer IP. */
+/** Client options the provider accepts: no secret keys, no buyer IP or user agent. */
 export type ClientConfig = Omit<
   StorefrontClientOptions,
-  'serverKey' | 'trustedStorefrontKey' | 'buyerIp'
+  'serverKey' | 'trustedStorefrontKey' | 'buyerIp' | 'buyerUserAgent'
 >;
 
 /** Props of {@link StorefrontProvider}. */

@@ -147,10 +147,11 @@ right** (N = the number of your proxies that append to it). Never the first
 (leftmost) `X-Forwarded-For` entry: the client writes that one, so any
 buyer could pose as any IP and dodge throttling.
 
-Sends `x-konfiqo-storefront-key` and `x-konfiqo-buyer-ip` so throttling and
-the payment provider see the buyer instead of your server. Create one client
-per incoming request. Without `trustedStorefrontKey` or `serverKey`, neither
-header is ever sent (`buyerIp` is ignored).
+Sends `x-konfiqo-storefront-key`, `x-konfiqo-buyer-ip` and
+`x-konfiqo-buyer-user-agent` so throttling and the payment provider see the
+buyer instead of your server. Create one client per incoming request. Without
+`trustedStorefrontKey` or `serverKey`, none of these headers is ever sent
+(`buyerIp` and `buyerUserAgent` are ignored).
 
 The constructor **throws** when `trustedStorefrontKey` is given in a
 browser-like host: `window` or `document` defined, or a web worker. Hosts

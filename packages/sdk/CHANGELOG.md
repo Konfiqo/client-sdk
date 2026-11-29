@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.8.0
+
+- `Store.marketingConsent` (`MarketingConsentText`): the consent text to show
+  next to an unticked box, with its `version`. Absent on older APIs: treat as
+  null.
+- `CustomerInput.marketingConsent` and `CustomerInput.consentTextVersion`.
+  Never pre-tick the box. With a tick, send the `version` that
+  `store.marketingConsent` served; a missing or unknown version is refused as
+  `invalid_request` with `path: "consentTextVersion"`.
+- New client option `buyerUserAgent` and `BUYER_USER_AGENT_HEADER`: the
+  buyer's user agent, sent as `x-konfiqo-buyer-user-agent` only with
+  `serverKey` or `trustedStorefrontKey`, and ignored without one.
+
 ## 0.7.0
 
 - **Breaking:** `Store.legal` (and `StoreLegal`) is removed. Legal texts

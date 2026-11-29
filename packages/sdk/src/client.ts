@@ -37,6 +37,8 @@ export const SERVER_KEY_HEADER = 'x-konfiqo-server-key';
 export const TURNSTILE_TOKEN_HEADER = 'x-konfiqo-turnstile-token';
 /** Header carrying the buyer's IP (only with a server key or the trusted storefront key). */
 export const BUYER_IP_HEADER = 'x-konfiqo-buyer-ip';
+/** Header carrying the buyer's user agent (only with a server key or the trusted storefront key). */
+export const BUYER_USER_AGENT_HEADER = 'x-konfiqo-buyer-user-agent';
 
 /** Per-call options, accepted as the last argument of every method. */
 export interface RequestOptions {
@@ -134,6 +136,14 @@ export interface StorefrontClientOptions {
    * client per incoming request on the server.
    */
   buyerIp?: string;
+  /**
+   * The buyer's browser user agent, sent as `x-konfiqo-buyer-user-agent`
+   * so the store can record it with the buyer's marketing consent. Optional,
+   * and ignored without `serverKey` or `trustedStorefrontKey` (the API
+   * trusts it from a keyed caller only, like `buyerIp`). Pass the
+   * `User-Agent` header of the incoming request.
+   */
+  buyerUserAgent?: string;
 }
 
 /**
@@ -445,6 +455,15 @@ export function createStorefrontClient(
     }
     baseHeaders[STOREFRONT_KEY_HEADER] = options.trustedStorefrontKey;
     baseHeaders[BUYER_IP_HEADER] = buyerIp;
+  }
+
+  const buyerUserAgent = options.buyerUserAgent?.trim();
+  if (
+    buyerUserAgent &&
+    (options.serverKey !== undefined ||
+      options.trustedStorefrontKey !== undefined)
+  ) {
+    baseHeaders[BUYER_USER_AGENT_HEADER] = buyerUserAgent;
   }
 
   async function request<T>(

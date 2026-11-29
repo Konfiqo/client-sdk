@@ -147,10 +147,11 @@ right** (N = the number of your proxies that append to it). Never the first
 (leftmost) `X-Forwarded-For` entry: the client writes that one, so any
 buyer could pose as any IP and dodge throttling.
 
-Sends `x-konfiqo-storefront-key` and `x-konfiqo-buyer-ip` so throttling and
-the payment provider see the buyer instead of your server. Create one client
-per incoming request. Without `trustedStorefrontKey` or `serverKey`, neither
-header is ever sent (`buyerIp` is ignored).
+Sends `x-konfiqo-storefront-key`, `x-konfiqo-buyer-ip` and
+`x-konfiqo-buyer-user-agent` so throttling and the payment provider see the
+buyer instead of your server. Create one client per incoming request. Without
+`trustedStorefrontKey` or `serverKey`, none of these headers is ever sent
+(`buyerIp` and `buyerUserAgent` are ignored).
 
 The constructor **throws** when `trustedStorefrontKey` is given in a
 browser-like host: `window` or `document` defined, or a web worker. Hosts
@@ -159,15 +160,16 @@ Native) are refused too; keep the trusted key in a plain server process.
 
 ## Client options
 
-| Option                 | Default        |                                                            |
-| ---------------------- | -------------- | ---------------------------------------------------------- |
-| `baseUrl`              | none           | `https://<store domain>/api`, or `/api` on the same origin |
-| `publishableKey`       | none           | `pk_live_…` / `pk_test_…`                                  |
-| `fetch`                | global `fetch` | any `fetch`-compatible function                            |
-| `timeoutMs`            | `15000`        | per request; on expiry the request is aborted → `timeout`  |
-| `trustedStorefrontKey` | none           | server only, see above                                     |
-| `serverKey`            | none           | server only, see Server usage                              |
-| `buyerIp`              | none           | required with `serverKey` or `trustedStorefrontKey`        |
+| Option                 | Default        |                                                                |
+| ---------------------- | -------------- | -------------------------------------------------------------- |
+| `baseUrl`              | none           | `https://<store domain>/api`, or `/api` on the same origin     |
+| `publishableKey`       | none           | `pk_live_…` / `pk_test_…`                                      |
+| `fetch`                | global `fetch` | any `fetch`-compatible function                                |
+| `timeoutMs`            | `15000`        | per request; on expiry the request is aborted → `timeout`      |
+| `trustedStorefrontKey` | none           | server only, see above                                         |
+| `serverKey`            | none           | server only, see Server usage                                  |
+| `buyerIp`              | none           | required with `serverKey` or `trustedStorefrontKey`            |
+| `buyerUserAgent`       | none           | optional; sent only with `serverKey` or `trustedStorefrontKey` |
 
 **`pk_test_` is not a test mode**: it places real orders against the
 tenant's payment connection. Test against a store whose payments are in the

@@ -1,5 +1,5 @@
 /** Version of the Storefront SDK package. */
-export const SDK_VERSION = '0.7.0';
+export const SDK_VERSION = '0.8.0';
 
 export {
   createStorefrontClient,
@@ -8,6 +8,7 @@ export {
   PUBLISHABLE_KEY_HEADER,
   STOREFRONT_KEY_HEADER,
   BUYER_IP_HEADER,
+  BUYER_USER_AGENT_HEADER,
   TURNSTILE_TOKEN_HEADER,
 } from './client';
 export type {

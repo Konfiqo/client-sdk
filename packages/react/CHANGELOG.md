@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.0
+
+- Requires `@konfiqo/storefront-sdk` `^0.8.0` (marketing consent fields on the
+  store info and the customer input).
+- `ClientConfig` no longer offers `buyerUserAgent`: like `buyerIp`, it only
+  works with a secret key, which the provider never takes.
+
 ## 0.7.0
 
 - **Breaking:** `useCheckout().checkout()` requires `{ agreementsHash }`

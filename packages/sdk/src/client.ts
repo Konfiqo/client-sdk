@@ -12,7 +12,9 @@ import type {
   CartAgreements,
   CheckoutResult,
   CustomerInput,
+  CreateReturnInput,
   Order,
+  OrderReturn,
   Product,
   ProductListQuery,
   ProductPage,
@@ -301,6 +303,32 @@ export interface StorefrontClient {
       token: string,
       options?: RequestOptions,
     ): Promise<Order>;
+    /**
+     * `POST /v1/orders/:id/returns`: opens a return for the buyer holding
+     * the order's token (sent in the body, never in the URL). Show the form
+     * only when `order.returnable.eligible`; the server checks again.
+     * Rejects `invalid_return` (400: a line not of this order, a repeated
+     * line, or more units than `returnableQuantity`), `return_not_allowed`
+     * (409, `details.reason`), `order_not_found`, `order_unavailable`.
+     */
+    createReturn(
+      orderId: string,
+      token: string,
+      input: CreateReturnInput,
+      options?: RequestOptions,
+    ): Promise<OrderReturn>;
+    /**
+     * `POST /v1/orders/:id/returns/:returnId/cancel`: withdraws a
+     * `requested` or `approved` return. Rejects `return_not_allowed` (409)
+     * from any other status, `return_not_found` (404) for a return of
+     * another order.
+     */
+    cancelReturn(
+      orderId: string,
+      returnId: string,
+      token: string,
+      options?: RequestOptions,
+    ): Promise<OrderReturn>;
   };
   /**
    * The signed-in buyer's account. Sign-in is by an e-mailed one-time code;
@@ -689,6 +717,24 @@ export function createStorefrontClient(
       get: (orderId, token, o) =>
         get<Order>(
           () => `/v1/orders/${seg(orderId)}?token=${encodeURIComponent(token)}`,
+          o,
+        ),
+      createReturn: (orderId, token, input, o) =>
+        request<OrderReturn>(
+          'POST',
+          () => `/v1/orders/${seg(orderId)}/returns`,
+          {
+            token,
+            lines: input.lines,
+            ...(input.note !== undefined && { note: input.note }),
+          },
+          o,
+        ),
+      cancelReturn: (orderId, returnId, token, o) =>
+        request<OrderReturn>(
+          'POST',
+          () => `/v1/orders/${seg(orderId)}/returns/${seg(returnId)}/cancel`,
+          { token },
           o,
         ),
     },

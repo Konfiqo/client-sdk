@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.0
+
+- Requires `@konfiqo/storefront-sdk` `^0.9.0` (order returns).
+- New `useReturnActions(orderId, token, { onDone })`: returns `create(input)`,
+  `cancel(returnId)`, `pending` and `error`. Both actions resolve with the
+  return and reject with the error, which is also kept in `error` (a
+  `StorefrontError`; `return_not_allowed` carries `details.reason`). A call
+  while another is in flight shares its promise, so a double click sends one
+  request. `onDone` runs after a success: use it to read the order again.
+
 ## 0.8.0
 
 - Requires `@konfiqo/storefront-sdk` `^0.8.0` (marketing consent fields on the

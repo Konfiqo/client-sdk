@@ -1,4 +1,4 @@
-import type { CartLine, ShippingOption } from './models';
+import type { CartLine, ReturnBlock, ShippingOption } from './models';
 
 /** `checkout_incomplete`: what the cart still lacks. */
 export type CheckoutMissing =
@@ -67,6 +67,12 @@ export interface StorefrontErrorDetailsMap {
   rate_limited: { retryAfter?: number };
   /** No response within `timeoutMs`. */
   timeout: { timeoutMs: number };
+  /**
+   * No return can be opened or cancelled now (409). `reason` says why when
+   * the order does not take a return; it is absent when a cancel is refused
+   * because the return is no longer open.
+   */
+  return_not_allowed: { reason?: ReturnBlock };
   /** The server answered an error code this SDK version does not know. */
   unknown_error: { error: string | null };
 }
@@ -119,6 +125,12 @@ export type StorefrontApiErrorCode =
   | 'too_many_code_requests'
   | 'invalid_recovery_token'
   | 'cart_not_recoverable'
+  // 400: a return line is not of this order, repeats, or asks for more units than are left.
+  | 'invalid_return'
+  // 409: the order takes no return now, or the return can no longer be cancelled.
+  | 'return_not_allowed'
+  // 404: the return is not of this order.
+  | 'return_not_found'
   | 'unavailable';
 
 /**
@@ -197,6 +209,9 @@ const API_CODES: ReadonlySet<string> = new Set<StorefrontApiErrorCode>([
   'too_many_code_requests',
   'invalid_recovery_token',
   'cart_not_recoverable',
+  'invalid_return',
+  'return_not_allowed',
+  'return_not_found',
   'unavailable',
 ]);
 
@@ -384,6 +399,13 @@ function apiError(
       return new StorefrontError(code, status, message, {
         status: b.status === 'ordered' ? 'ordered' : 'expired',
       });
+    case 'return_not_allowed':
+      return new StorefrontError(
+        code,
+        status,
+        message,
+        typeof b.reason === 'string' ? { reason: b.reason as ReturnBlock } : {},
+      );
     default:
       return new StorefrontError(
         code,

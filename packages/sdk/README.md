@@ -183,34 +183,36 @@ with the response body or rejects with a [`StorefrontError`](#errors).
 Path arguments (slugs, ids) that are empty, `.` or `..` reject with a
 `TypeError` (`invalid_path_segment`) without a request.
 
-| Method                                                                        | Route                                | Resolves with                                                                                                                      |
-| ----------------------------------------------------------------------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `store.get()`                                                                 | `GET /v1/store`                      | `Store`: name, `defaultLanguage`, `currency`, `logo`/`logoUrl`, `theme` (`ThemeV1`, as stored), contact, `company`, shipping rules |
-| `categories.list()`                                                           | `GET /v1/categories`                 | `{ items: Category[] }` (active tree, sorted)                                                                                      |
-| `products.list({ category?, q?, page?, pageSize? })`                          | `GET /v1/products`                   | `{ items: Product[], pagination }` (`pageSize` 1–100, default 20)                                                                  |
-| `products.get(slug)`                                                          | `GET /v1/products/:slug`             | `Product`                                                                                                                          |
-| `blog.list({ page?, pageSize? })`                                             | `GET /v1/blog`                       | `{ items: BlogPostSummary[], pagination }` (newest first, `pageSize` 1–50, default 12)                                             |
-| `blog.get(slug)`                                                              | `GET /v1/blog/:slug`                 | `BlogPost`: the summary fields, `metaDescription` and the body `tree`                                                              |
-| `carts.create()`                                                              | `POST /v1/carts`                     | `Cart`                                                                                                                             |
-| `carts.get(cartId)`                                                           | `GET /v1/carts/:id`                  | `Cart`                                                                                                                             |
-| `carts.addLine(cartId, { variantId, quantity, personalization? })`            | `POST /v1/carts/:id/lines`           | `Cart`                                                                                                                             |
-| `carts.updateLine(cartId, lineId, { quantity })`                              | `PATCH /v1/carts/:id/lines/:lineId`  | `Cart`                                                                                                                             |
-| `carts.removeLine(cartId, lineId)`                                            | `DELETE /v1/carts/:id/lines/:lineId` | `Cart`                                                                                                                             |
-| `carts.setCustomer(cartId, { email, name, surname, phone, identityNumber? })` | `PUT /v1/carts/:id/customer`         | `Cart`                                                                                                                             |
-| `carts.setAddress(cartId, { shipping, billing? })`                            | `PUT /v1/carts/:id/address`          | `Cart`                                                                                                                             |
-| `carts.shippingOptions(cartId)`                                               | `GET /v1/carts/:id/shipping-options` | `{ items: { id, priceMinor }[] }`                                                                                                  |
-| `carts.setShippingOption(cartId, optionId)`                                   | `PUT /v1/carts/:id/shipping-option`  | `Cart`                                                                                                                             |
-| `carts.agreements(cartId)`                                                    | `POST /v1/carts/:id/agreements`      | `CartAgreements` (see [Legal texts and agreements](#legal-texts-and-agreements))                                                   |
-| `carts.checkout(cartId, { agreementsHash, turnstileToken? })`                 | `POST /v1/carts/:id/checkout`        | `CheckoutResult` (see [Checkout challenge](#checkout-challenge))                                                                   |
-| `orders.get(orderId, token)`                                                  | `GET /v1/orders/:id?token=`          | `Order`                                                                                                                            |
-| `carts.recover(token)`                                                        | `POST /v1/carts/recover`             | `{ cartId }`: a **new** cart with the abandoned cart's lines (see [Accounts](#accounts-and-cart-recovery))                         |
-| `account.requestCode(email, { turnstileToken? })`                             | `POST /v1/account/code`              | nothing (202 for any address)                                                                                                      |
-| `account.signIn(email, code)`                                                 | `POST /v1/account/session`           | `{ customer: { email } }`; sets the session cookie                                                                                 |
-| `account.signOut()`                                                           | `DELETE /v1/account/session`         | nothing                                                                                                                            |
-| `account.get(page?)`                                                          | `GET /v1/account`                    | `Account`: profile, `savedAddresses`, one page of `orders` (20, newest first)                                                      |
-| `account.updateProfile({ name, surname, phone })`                             | `PUT /v1/account/profile`            | nothing                                                                                                                            |
-| `account.saveAddresses(list)`                                                 | `PUT /v1/account/addresses`          | `SavedAddress[]` as stored (max 5, one default)                                                                                    |
-| `media.url(key)`                                                              | none                                 | absolute image URL (synchronous)                                                                                                   |
+| Method                                                                        | Route                                          | Resolves with                                                                                                                      |
+| ----------------------------------------------------------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `store.get()`                                                                 | `GET /v1/store`                                | `Store`: name, `defaultLanguage`, `currency`, `logo`/`logoUrl`, `theme` (`ThemeV1`, as stored), contact, `company`, shipping rules |
+| `categories.list()`                                                           | `GET /v1/categories`                           | `{ items: Category[] }` (active tree, sorted)                                                                                      |
+| `products.list({ category?, q?, page?, pageSize? })`                          | `GET /v1/products`                             | `{ items: Product[], pagination }` (`pageSize` 1–100, default 20)                                                                  |
+| `products.get(slug)`                                                          | `GET /v1/products/:slug`                       | `Product`                                                                                                                          |
+| `blog.list({ page?, pageSize? })`                                             | `GET /v1/blog`                                 | `{ items: BlogPostSummary[], pagination }` (newest first, `pageSize` 1–50, default 12)                                             |
+| `blog.get(slug)`                                                              | `GET /v1/blog/:slug`                           | `BlogPost`: the summary fields, `metaDescription` and the body `tree`                                                              |
+| `carts.create()`                                                              | `POST /v1/carts`                               | `Cart`                                                                                                                             |
+| `carts.get(cartId)`                                                           | `GET /v1/carts/:id`                            | `Cart`                                                                                                                             |
+| `carts.addLine(cartId, { variantId, quantity, personalization? })`            | `POST /v1/carts/:id/lines`                     | `Cart`                                                                                                                             |
+| `carts.updateLine(cartId, lineId, { quantity })`                              | `PATCH /v1/carts/:id/lines/:lineId`            | `Cart`                                                                                                                             |
+| `carts.removeLine(cartId, lineId)`                                            | `DELETE /v1/carts/:id/lines/:lineId`           | `Cart`                                                                                                                             |
+| `carts.setCustomer(cartId, { email, name, surname, phone, identityNumber? })` | `PUT /v1/carts/:id/customer`                   | `Cart`                                                                                                                             |
+| `carts.setAddress(cartId, { shipping, billing? })`                            | `PUT /v1/carts/:id/address`                    | `Cart`                                                                                                                             |
+| `carts.shippingOptions(cartId)`                                               | `GET /v1/carts/:id/shipping-options`           | `{ items: { id, priceMinor }[] }`                                                                                                  |
+| `carts.setShippingOption(cartId, optionId)`                                   | `PUT /v1/carts/:id/shipping-option`            | `Cart`                                                                                                                             |
+| `carts.agreements(cartId)`                                                    | `POST /v1/carts/:id/agreements`                | `CartAgreements` (see [Legal texts and agreements](#legal-texts-and-agreements))                                                   |
+| `carts.checkout(cartId, { agreementsHash, turnstileToken? })`                 | `POST /v1/carts/:id/checkout`                  | `CheckoutResult` (see [Checkout challenge](#checkout-challenge))                                                                   |
+| `orders.get(orderId, token)`                                                  | `GET /v1/orders/:id?token=`                    | `Order`                                                                                                                            |
+| `orders.createReturn(orderId, token, { lines, note? })`                       | `POST /v1/orders/:id/returns`                  | `OrderReturn` (see [Returns](#returns)); the token goes in the body                                                                |
+| `orders.cancelReturn(orderId, returnId, token)`                               | `POST /v1/orders/:id/returns/:returnId/cancel` | `OrderReturn`, now `cancelled`                                                                                                     |
+| `carts.recover(token)`                                                        | `POST /v1/carts/recover`                       | `{ cartId }`: a **new** cart with the abandoned cart's lines (see [Accounts](#accounts-and-cart-recovery))                         |
+| `account.requestCode(email, { turnstileToken? })`                             | `POST /v1/account/code`                        | nothing (202 for any address)                                                                                                      |
+| `account.signIn(email, code)`                                                 | `POST /v1/account/session`                     | `{ customer: { email } }`; sets the session cookie                                                                                 |
+| `account.signOut()`                                                           | `DELETE /v1/account/session`                   | nothing                                                                                                                            |
+| `account.get(page?)`                                                          | `GET /v1/account`                              | `Account`: profile, `savedAddresses`, one page of `orders` (20, newest first)                                                      |
+| `account.updateProfile({ name, surname, phone })`                             | `PUT /v1/account/profile`                      | nothing                                                                                                                            |
+| `account.saveAddresses(list)`                                                 | `PUT /v1/account/addresses`                    | `SavedAddress[]` as stored (max 5, one default)                                                                                    |
+| `media.url(key)`                                                              | none                                           | absolute image URL (synchronous)                                                                                                   |
 
 ### Accounts and cart recovery
 
@@ -285,6 +287,36 @@ remove those lines and add them again. `id`, `personalization` and
 API that returns them; an older server omits them, and against one treat `id`
 as `variantId`, `personalization` as null and `personalizationValid` as true.
 Order lines carry `personalization?: string | null`.
+
+### Returns
+
+`order.returnable` says whether the buyer can open a return now:
+`{ eligible, reason, deadline }`. `deadline` is 14 days after the latest
+delivery, or null when no delivery date is known. Show the return form only
+when `eligible` is true. Each order line has an `id` (the `lineId` to send) and
+`returnableQuantity` (units still open for return). Lines with a
+personalization text cannot be returned.
+
+```ts
+const returned = await client.orders.createReturn(order.id, token, {
+  lines: [{ lineId: order.lines[0].id, quantity: 1, reason: 'defective' }],
+  note: 'The lid is cracked.',
+});
+```
+
+`order.returns` lists the returns, oldest first. A return starts as
+`requested`. The store may approve it at once or leave that to the seller.
+From `approved` on, the return carries `carrier`, `returnCode` and
+`instructions` for sending the parcel back. Later statuses are `received`,
+`refunded`, `rejected` (see `rejectionReason`) and `cancelled`. The buyer can
+cancel while a return is `requested` or `approved`.
+
+Errors: `invalid_return` (400) for a line that is not of this order, a repeated
+line or too many units. `return_not_allowed` (409) when the order takes no
+return now; `details.reason` is one of `unpaid`, `refunded`, `cancelled`,
+`window_closed`, `open_return`, `too_many_returns` or `nothing_left`, and it is
+absent when a cancel is refused because the return is no longer open.
+`return_not_found` (404) for a return of another order.
 
 **Customer.** `phone` must be a Turkish mobile number (`05XX…`, `5XX…`,
 `+90…`, `0090…`; spaces, dashes, parentheses allowed); it comes back as

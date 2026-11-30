@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.9.0
+
+- New `orders.createReturn(orderId, token, { lines, note? }, options?)`: opens
+  a return (`POST /v1/orders/:id/returns`). Each line is `{ lineId, quantity,
+reason }`; `reason` is `changedMind`, `defective`, `wrongItem`,
+  `notAsDescribed` or `other` (`ReturnReason`). The order token goes in the
+  JSON body, never in the URL.
+- New `orders.cancelReturn(orderId, returnId, token, options?)`: withdraws a
+  return that is `requested` or `approved`.
+- `Order.returnable` (`OrderReturnable`: `eligible`, `reason`, `deadline`) says
+  whether a return can be opened now. `Order.returns` lists the order's
+  returns (`OrderReturn`, `ReturnStatus`). `OrderLine.id` is the `lineId` to
+  send, and `OrderLine.returnableQuantity` is how many units can still be
+  returned. All four are absent on older APIs: treat them as not eligible,
+  no returns and 0.
+- New error codes `invalid_return` (400), `return_not_allowed` (409) and
+  `return_not_found` (404). `return_not_allowed` carries `details.reason`
+  (`ReturnBlock`: `unpaid`, `refunded`, `cancelled`, `window_closed`,
+  `open_return`, `too_many_returns`, `nothing_left`). The reason is absent
+  when a cancel is refused because the return is no longer open.
+
 ## 0.8.0
 
 - `Store.marketingConsent` (`MarketingConsentText`): the consent text to show

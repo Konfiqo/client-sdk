@@ -45,7 +45,7 @@ export function mockClient(): MockClient {
       checkout: fail(),
       recover: fail(),
     },
-    orders: { get: fail() },
+    orders: { get: fail(), createReturn: fail(), cancelReturn: fail() },
     account: {
       requestCode: fail(),
       signIn: fail(),

@@ -672,6 +672,8 @@ export type ShipmentStatus =
 
 /** A line of a placed order. */
 export interface OrderLine {
+  /** Line id: send it as `lineId` when returning this line. */
+  id?: string;
   /** Product id (what ad pixels and analytics use as item id). */
   productId?: string | null;
   /** Product name at order time. */
@@ -686,6 +688,12 @@ export interface OrderLine {
   lineTotalMinor: number;
   /** The buyer's text for this line; absent or null when there is none. */
   personalization?: string | null;
+  /**
+   * Units of this line the buyer can still return (the line's quantity less
+   * the units in returns that are not cancelled or rejected). 0 when the
+   * order takes no return. Absent on older APIs: treat as 0.
+   */
+  returnableQuantity?: number;
 }
 
 /** A shipment of an order. */
@@ -730,6 +738,91 @@ export interface Order {
   shipments: OrderShipment[];
   /** The legal texts the buyer accepted at checkout, as placed. */
   agreements: LegalDocument[];
+  /**
+   * Whether the buyer may open a return now. Absent on older APIs: treat as
+   * not eligible. Show the return form only when `eligible` is true, and
+   * show the `deadline`.
+   */
+  returnable?: OrderReturnable;
+  /** The order's returns, oldest first. Absent on older APIs: treat as empty. */
+  returns?: OrderReturn[];
+}
+
+/** Why a return cannot be opened on an order now. */
+export type ReturnBlock =
+  | 'unpaid'
+  | 'refunded'
+  | 'cancelled'
+  | 'window_closed'
+  | 'open_return'
+  | 'too_many_returns'
+  | 'nothing_left'
+  | (string & {});
+
+/** `Order.returnable`: whether a return can be opened, and until when. */
+export interface OrderReturnable {
+  /** The buyer may open a return now. */
+  eligible: boolean;
+  /** Why not, when `eligible` is false. */
+  reason: ReturnBlock | null;
+  /** Last moment to open a return (ISO date), or null when no deadline is known. */
+  deadline: string | null;
+}
+
+/** Why a buyer returns a line. */
+export type ReturnReason =
+  'changedMind' | 'defective' | 'wrongItem' | 'notAsDescribed' | 'other';
+
+/** Where a return stands (the commerce module's values; new values pass through). */
+export type ReturnStatus =
+  | 'requested'
+  | 'approved'
+  | 'received'
+  | 'refunded'
+  | 'rejected'
+  | 'cancelled'
+  | (string & {});
+
+/** One returned line of an {@link OrderReturn}. */
+export interface OrderReturnLine {
+  /** The id of the order line (`OrderLine.id`). */
+  lineId: string;
+  /** Returned units. */
+  quantity: number;
+  /** The buyer's reason (a reason this SDK does not know passes through). */
+  reason: ReturnReason | (string & {});
+}
+
+/** A return of an order, as the buyer sees it. */
+export interface OrderReturn {
+  /** Return id. */
+  id: string;
+  /** Human-readable number, `<orderNumber>-R<n>`. */
+  returnNumber: string;
+  /** Status. */
+  status: ReturnStatus;
+  /** The returned lines. */
+  lines: OrderReturnLine[];
+  /** Carrier to send the parcel with, from `approved` on; else null. */
+  carrier: string | null;
+  /** Return code to quote at the carrier, from `approved` on; else null. */
+  returnCode: string | null;
+  /** Instructions for sending the parcel back, from `approved` on; else null. */
+  instructions: string | null;
+  /** When the return was opened (ISO date), or null. */
+  requestedAt: string | null;
+  /** Amount refunded or to be refunded, minor units. */
+  refundAmountMinor: number;
+  /** Why the seller rejected the return, or null. */
+  rejectionReason: string | null;
+}
+
+/** `orders.createReturn` input. */
+export interface CreateReturnInput {
+  /** 1 to 50 lines; a line may appear once. */
+  lines: { lineId: string; quantity: number; reason: ReturnReason }[];
+  /** A note for the seller, up to 1000 characters. */
+  note?: string;
 }
 
 // ----------------------------------------------------------------- account

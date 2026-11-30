@@ -26,6 +26,11 @@ export {
   ORDER_POLL_MAX_MS,
 } from './use-order';
 export type { UseOrderOptions, UseOrderResult } from './use-order';
+export { useReturnActions } from './use-return-actions';
+export type {
+  UseReturnActionsOptions,
+  UseReturnActionsResult,
+} from './use-return-actions';
 export { PaymentForm } from './payment-form';
 export type { PaymentFormProps } from './payment-form';
 export { CheckoutChallenge } from './checkout-challenge';

@@ -11,7 +11,7 @@ the payment form and the checkout challenge.
   "build your own storefront" guide.
 - No styling: components render a plain `<div>` you can give a `className`.
 - No runtime dependencies. Peer dependencies: `@konfiqo/storefront-sdk`
-  `^0.8.0` and `react` ≥ 18. Install the SDK yourself, so your code and this
+  `^0.9.0` and `react` ≥ 18. Install the SDK yourself, so your code and this
   package share one copy (`isStorefrontError` also recognises errors from a
   second copy, but one copy keeps the bundle small).
 - Server-rendering safe: nothing touches `window`, `document` or storage
@@ -328,6 +328,27 @@ const { order, error, isLoading, isPolling, refetch } = useOrder(id, token, {
 
 Also exported: `isOrderSettled(order)`, `orderPollDelay(attempt)`,
 `ORDER_POLL_MIN_MS`, `ORDER_POLL_MAX_MS`, `isDeadCartError(e)`.
+
+## `useReturnActions(orderId, token, { onDone })`
+
+```tsx
+const { create, cancel, pending, error } = useReturnActions(id, token, {
+  onDone: refetch, // the `refetch` of useOrder
+});
+await create({
+  lines: [{ lineId, quantity: 1, reason: 'changedMind' }],
+  note: 'Optional note',
+});
+await cancel(returnId);
+```
+
+- Both actions resolve with the `OrderReturn` and reject with the error,
+  which `error` also holds (a `StorefrontError`). `error` is cleared when the
+  next action starts. For `return_not_allowed`, `error.details.reason` says why.
+- A call while another is in flight returns that call's promise, so a double
+  click sends one request. `pending` is true meanwhile.
+- `onDone` runs after a success. Show the form from `order.returnable` and
+  `order.returns` (see the SDK README).
 
 ## Consent, analytics and ad pixels
 

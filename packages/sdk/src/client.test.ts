@@ -275,6 +275,41 @@ describe('routes', () => {
       method: 'GET',
       path: '/v1/orders/o1?token=tok%2B%2F%3D%26x',
     },
+    {
+      name: 'orders.createReturn',
+      call: (c) =>
+        c.orders.createReturn('o1', 'tok+/=&x', {
+          lines: [{ lineId: 'l1', quantity: 2, reason: 'defective' }],
+          note: 'Cracked on arrival',
+        }),
+      method: 'POST',
+      path: '/v1/orders/o1/returns',
+      body: {
+        token: 'tok+/=&x',
+        lines: [{ lineId: 'l1', quantity: 2, reason: 'defective' }],
+        note: 'Cracked on arrival',
+      },
+    },
+    {
+      name: 'orders.createReturn without a note',
+      call: (c) =>
+        c.orders.createReturn('o1', 't', {
+          lines: [{ lineId: 'l1', quantity: 1, reason: 'changedMind' }],
+        }),
+      method: 'POST',
+      path: '/v1/orders/o1/returns',
+      body: {
+        token: 't',
+        lines: [{ lineId: 'l1', quantity: 1, reason: 'changedMind' }],
+      },
+    },
+    {
+      name: 'orders.cancelReturn',
+      call: (c) => c.orders.cancelReturn('o1', 'r1', 'tok+/=&x'),
+      method: 'POST',
+      path: '/v1/orders/o1/returns/r1/cancel',
+      body: { token: 'tok+/=&x' },
+    },
   ];
 
   it.each(routes)(
@@ -1019,7 +1054,14 @@ describe('per-call signal', () => {
     await client.carts.setShippingOption('c', 'standard', o);
     await client.carts.checkout('c', { agreementsHash: HASH, ...o });
     await client.orders.get('o', 't', o);
-    expect(calls).toHaveLength(17);
+    await client.orders.createReturn(
+      'o',
+      't',
+      { lines: [{ lineId: 'l', quantity: 1, reason: 'other' }] },
+      o,
+    );
+    await client.orders.cancelReturn('o', 'r', 't', o);
+    expect(calls).toHaveLength(19);
   });
 
   it('still times out when the caller signal never fires', async () => {
@@ -1051,6 +1093,9 @@ describe('path segments', () => {
       client.carts.checkout(v, { agreementsHash: HASH }),
       client.carts.agreements(v),
       client.orders.get(v, 't'),
+      client.orders.createReturn(v, 't', { lines: [] }),
+      client.orders.cancelReturn('o', v, 't'),
+      client.orders.cancelReturn(v, 'r', 't'),
     ];
     for (const p of calls)
       await expect(p).rejects.toThrow(/invalid_path_segment/);

@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { StorefrontError, isStorefrontError } from './errors';
+import {
+  StorefrontError,
+  errorFromResponse,
+  isStorefrontError,
+} from './errors';
 
 const BRAND = Symbol.for('@konfiqo/storefront-sdk/error');
 
@@ -35,5 +39,63 @@ describe('isStorefrontError', () => {
     ]) {
       expect(isStorefrontError(v)).toBe(false);
     }
+  });
+});
+
+describe('order return errors', () => {
+  const headers = new Headers();
+
+  it('parses invalid_return (400) without details', () => {
+    const e = errorFromResponse(
+      400,
+      { error: 'invalid_return', message: 'm' },
+      headers,
+    );
+    expect(e.code).toBe('invalid_return');
+    expect(e.details).toBeUndefined();
+  });
+
+  it('parses return_not_found (404) without details', () => {
+    const e = errorFromResponse(404, { error: 'return_not_found' }, headers);
+    expect(e.code).toBe('return_not_found');
+    expect(e.details).toBeUndefined();
+  });
+
+  it.each([
+    'unpaid',
+    'refunded',
+    'cancelled',
+    'window_closed',
+    'open_return',
+    'too_many_returns',
+    'nothing_left',
+  ])('exposes the reason %s of return_not_allowed', (reason) => {
+    const e = errorFromResponse(
+      409,
+      { error: 'return_not_allowed', reason },
+      headers,
+    );
+    expect(e.code).toBe('return_not_allowed');
+    expect(e.details).toEqual({ reason });
+  });
+
+  it('leaves the reason out when the server sent none or an unknown one', () => {
+    for (const body of [
+      { error: 'return_not_allowed' },
+      { error: 'return_not_allowed', reason: 7 },
+    ]) {
+      const e = errorFromResponse(409, body, headers);
+      expect(e.code).toBe('return_not_allowed');
+      expect(e.details).toEqual({});
+    }
+  });
+
+  it('passes a reason this SDK does not know through', () => {
+    const e = errorFromResponse(
+      409,
+      { error: 'return_not_allowed', reason: 'brand_new' },
+      headers,
+    );
+    expect(e.details).toEqual({ reason: 'brand_new' });
   });
 });

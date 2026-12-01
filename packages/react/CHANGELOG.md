@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.12.0
+
+- Requires `@konfiqo/storefront-sdk` `^0.12.0` (gift cards).
+- `useCart()` gains `applyGiftCard(code)` and `removeGiftCard()`. Like every
+  cart write they replace the cart with the server's view and reject with a
+  `StorefrontHookError` (also set in `error`); a refused card is
+  `gift_card_invalid`.
+
 ## 0.11.0
 
 - Requires `@konfiqo/storefront-sdk` `^0.11.0` (invoice choice on the cart

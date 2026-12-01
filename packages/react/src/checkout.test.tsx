@@ -96,6 +96,9 @@ describe('useCheckout', () => {
         appliedCampaigns: [],
         pendingCampaigns: [],
         codeReason: null,
+        giftCardMinor: 0,
+        amountDueMinor: 1200,
+        giftCardReason: null,
       }),
     );
     const { result } = renderHook(

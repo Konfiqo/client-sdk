@@ -2,6 +2,7 @@ import type {
   AppliedCampaign,
   CartLine,
   CouponReason,
+  GiftCardReason,
   PendingCampaign,
   ReturnBlock,
   ShippingOption,
@@ -9,6 +10,7 @@ import type {
 import {
   normalizeCampaigns,
   normalizeCartLine,
+  normalizeGiftCardReason,
   normalizePending,
   normalizeReason,
 } from './normalize';
@@ -80,6 +82,12 @@ export interface StorefrontErrorDetailsMap {
     pendingCampaigns: PendingCampaign[];
     /** Why the entered code does not apply now, or null. */
     codeReason: CouponReason | null;
+    /** The gift card's share of the total, minor units (0 when absent). */
+    giftCardMinor: number;
+    /** `totalMinor - giftCardMinor` (`totalMinor` when absent). */
+    amountDueMinor: number;
+    /** Why the cart's gift card no longer pays, or null. */
+    giftCardReason: GiftCardReason | null;
   };
   /**
    * `carts.applyCode` refused the code (422): `unknown` (no active campaign
@@ -87,6 +95,11 @@ export interface StorefrontErrorDetailsMap {
    * reached). Let the buyer try another code.
    */
   coupon_invalid: { reason: 'unknown' | 'used_up' };
+  /**
+   * `carts.applyGiftCard` refused the code (422): `unknown`, `expired`,
+   * `empty` (balance 0) or `inactive`. Let the buyer try another code.
+   */
+  gift_card_invalid: { reason: GiftCardReason };
   /**
    * A personalization text is refused (400, no details) or, at checkout
    * (409), a line's stored text no longer satisfies the product's rule:
@@ -151,6 +164,8 @@ export type StorefrontApiErrorCode =
   | 'cart_changed'
   // 422: the entered coupon code does not apply (`details.reason`: unknown or used_up).
   | 'coupon_invalid'
+  // 422: the entered gift card cannot be used (`details.reason`: unknown, expired, empty or inactive).
+  | 'gift_card_invalid'
   | 'invalid_personalization'
   | 'out_of_stock'
   | 'amount_out_of_range'
@@ -236,6 +251,7 @@ const API_CODES: ReadonlySet<string> = new Set<StorefrontApiErrorCode>([
   'cart_incomplete',
   'cart_changed',
   'coupon_invalid',
+  'gift_card_invalid',
   'invalid_personalization',
   'out_of_stock',
   'amount_out_of_range',
@@ -421,10 +437,20 @@ function apiError(
         appliedCampaigns: normalizeCampaigns(b.appliedCampaigns),
         pendingCampaigns: normalizePending(b.pendingCampaigns),
         codeReason: normalizeReason(b.codeReason),
+        giftCardMinor: n(b.giftCardMinor),
+        amountDueMinor:
+          typeof b.amountDueMinor === 'number'
+            ? b.amountDueMinor
+            : n(b.totalMinor),
+        giftCardReason: normalizeGiftCardReason(b.giftCardReason),
       });
     case 'coupon_invalid':
       return new StorefrontError(code, status, message, {
         reason: b.reason === 'used_up' ? 'used_up' : 'unknown',
+      });
+    case 'gift_card_invalid':
+      return new StorefrontError(code, status, message, {
+        reason: normalizeGiftCardReason(b.reason) ?? 'unknown',
       });
     case 'invalid_personalization':
       return new StorefrontError(

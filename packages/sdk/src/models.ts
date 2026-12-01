@@ -182,6 +182,17 @@ export interface AgreementsQuote {
   appliedCampaigns: AppliedCampaign[];
   pendingCampaigns: PendingCampaign[];
   codeReason: CouponReason | null;
+  /** The gift card's share of the total, minor units (0 without a card). */
+  giftCardMinor: number;
+  /** What the buyer pays by card: `totalMinor - giftCardMinor`. */
+  amountDueMinor: number;
+  /** Last four characters of the cart's gift card code, or null. */
+  giftCardLast4: string | null;
+  /**
+   * Why the cart's gift card pays nothing now (as in `cart_changed`), or
+   * null when it pays or there is none. Absent on older APIs: null.
+   */
+  giftCardReason: GiftCardReason | null;
 }
 
 /** The ad pixels a store configured (ids are validated by the API). */
@@ -270,6 +281,11 @@ export interface Store {
    * versions: read as `true`.
    */
   pricesIncludeTax: boolean;
+  /**
+   * Whether the store has an active, issued gift card. Offer the gift card
+   * field only when true. Absent on older API versions: read as `false`.
+   */
+  hasGiftCards: boolean;
 }
 
 /** The marketing consent text served in `Store.marketingConsent`. */
@@ -399,6 +415,15 @@ export interface ProductListQuery {
 }
 
 // ---------------------------------------------------------------- carts
+
+/**
+ * Why a gift card does not pay (or was refused):
+ * - `unknown`: no issued card has this code;
+ * - `expired`: past its expiry date;
+ * - `empty`: its balance is 0;
+ * - `inactive`: the seller switched it off.
+ */
+export type GiftCardReason = 'unknown' | 'expired' | 'empty' | 'inactive';
 
 /**
  * Why an entered coupon code (or a campaign) did not apply:
@@ -635,6 +660,23 @@ export interface Cart {
    * as null.
    */
   codeReason: CouponReason | null;
+  /**
+   * The gift card's share of `totalMinor`, minor units: the card pays
+   * `min(balance, totalMinor)`. Absent on older APIs: the SDK reads it as 0.
+   */
+  giftCardMinor: number;
+  /**
+   * What the buyer still pays at checkout, minor units:
+   * `totalMinor - giftCardMinor`. Absent on older APIs: the SDK reads it as
+   * `totalMinor`.
+   */
+  amountDueMinor: number;
+  /**
+   * Last four characters of the gift card entered on the cart, or null.
+   * Absent on older APIs: the SDK reads it as null. The full code is never
+   * returned.
+   */
+  giftCardLast4: string | null;
   /** The selected shipping option id, or null when none (or no longer offered). */
   shippingOption: string | null;
   /** The buyer, or null before `setCustomer`. */
@@ -918,8 +960,14 @@ export interface Order {
   taxMinor: number;
   /** Whether the prices included KDV. Absent on older APIs: the SDK reads it as true. */
   pricesIncludeTax: boolean;
-  /** Total paid, minor units. */
+  /** Total of the order, minor units (a gift card payment is part of it). */
   totalMinor: number;
+  /** Paid by gift card, minor units. Absent on older APIs: the SDK reads it as 0. */
+  giftCardMinor: number;
+  /** Paid by card or other provider: `totalMinor - giftCardMinor`. Absent on older APIs: the SDK reads it as `totalMinor`. */
+  amountDueMinor: number;
+  /** Last four characters of the gift card used, or null. Absent on older APIs: the SDK reads it as null. */
+  giftCardLast4: string | null;
   /** When the order was placed (ISO date), or null. */
   placedAt: string | null;
   /** Shipping address as entered (string fields of the address shape). */

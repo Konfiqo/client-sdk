@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.12.0
+
+- New `carts.applyGiftCard(cartId, code, options?)`
+  (`PUT /v1/carts/:id/gift-card`) and `carts.removeGiftCard(cartId, options?)`
+  (`DELETE`): enter or remove a gift card; one card per cart, a second
+  replaces the first.
+- New error code `gift_card_invalid` (422): `details.reason` is `unknown`,
+  `expired`, `empty` or `inactive` (`GiftCardReason`).
+- `Cart` and `Order` gain `giftCardMinor` (the card's share of the total),
+  `amountDueMinor` (`totalMinor - giftCardMinor`, what is paid by card) and
+  `giftCardLast4`. `totalMinor` is unchanged: a gift card is a payment, not a
+  discount. Absent on older APIs: read as 0 / `totalMinor` / null.
+- The `cart_changed` details gain `giftCardMinor`, `amountDueMinor` and
+  `giftCardReason` (`GiftCardReason | null`: why the card no longer pays).
+- The `CartAgreements` `quote` gains `giftCardMinor`, `amountDueMinor`,
+  `giftCardLast4` and `giftCardReason` (`GiftCardReason | null`: why the
+  cart's card pays nothing now; absent: null).
+- `Store` gains `hasGiftCards`: offer the gift card field only when true.
+  Absent on older APIs: read as `false`.
+- New type `GiftCardReason`.
+- The new `Cart`, `Order`, `AgreementsQuote` and `Store` fields are required
+  in the types, so hand-built fixtures of these types need them.
+
 ## 0.11.0
 
 - `CustomerInput` gains `invoice` (`InvoiceInput`: `{ kind: 'person' }` or

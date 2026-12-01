@@ -253,6 +253,21 @@ export interface StorefrontClient {
     ): Promise<Cart>;
     /** `DELETE /v1/carts/:id/coupon`: removes the cart's code. */
     removeCode(cartId: string, options?: RequestOptions): Promise<Cart>;
+    /**
+     * `PUT /v1/carts/:id/gift-card`: enters a gift card code on the cart
+     * (one per cart: a second replaces the first) and answers the cart with
+     * the card's share (`giftCardMinor`, `amountDueMinor`, `giftCardLast4`).
+     * Rejects `gift_card_invalid` (422, `details.reason`: `unknown`,
+     * `expired`, `empty` or `inactive`); the cart keeps its previous card
+     * then.
+     */
+    applyGiftCard(
+      cartId: string,
+      code: string,
+      options?: RequestOptions,
+    ): Promise<Cart>;
+    /** `DELETE /v1/carts/:id/gift-card`: removes the cart's gift card. */
+    removeGiftCard(cartId: string, options?: RequestOptions): Promise<Cart>;
     /** `PUT /v1/carts/:id/customer`: sets the buyer. */
     setCustomer(
       cartId: string,
@@ -694,6 +709,10 @@ export function createStorefrontClient(
         cartRequest('PUT', () => `${cart(cartId)}/coupon`, { code }, o),
       removeCode: (cartId, o) =>
         cartRequest('DELETE', () => `${cart(cartId)}/coupon`, undefined, o),
+      applyGiftCard: (cartId, code, o) =>
+        cartRequest('PUT', () => `${cart(cartId)}/gift-card`, { code }, o),
+      removeGiftCard: (cartId, o) =>
+        cartRequest('DELETE', () => `${cart(cartId)}/gift-card`, undefined, o),
       setCustomer: (cartId, input, o) =>
         cartRequest('PUT', () => `${cart(cartId)}/customer`, input, o),
       setAddress: (cartId, input, o) =>

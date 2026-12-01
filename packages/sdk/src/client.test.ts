@@ -712,7 +712,12 @@ describe('coupon codes and campaign discounts', () => {
       }),
     );
     const a = await client.carts.agreements('c1');
-    expect(a.quote).toEqual(quote);
+    expect(a.quote).toEqual({
+      ...quote,
+      giftCardMinor: 0,
+      amountDueMinor: 2300,
+      giftCardLast4: null,
+    });
   });
 
   it('agreements quote fields default when partly absent, and the quote is null on older APIs', async () => {
@@ -735,6 +740,9 @@ describe('coupon codes and campaign discounts', () => {
       appliedCampaigns: [],
       pendingCampaigns: [],
       codeReason: 'first_order_only',
+      giftCardMinor: 0,
+      amountDueMinor: 2500,
+      giftCardLast4: null,
     });
     const old = setup(() =>
       json(200, {
@@ -876,6 +884,196 @@ describe('coupon codes and campaign discounts', () => {
   });
 });
 
+describe('gift cards', () => {
+  const baseCart = {
+    id: 'c1',
+    status: 'open',
+    currency: 'TRY',
+    lines: [],
+    subtotalMinor: 2000,
+    shippingMinor: 500,
+    totalMinor: 2500,
+    shippingOption: null,
+    customer: null,
+    shippingAddress: null,
+    billingAddress: null,
+    expiresAt: '2026-12-02T00:00:00.000Z',
+  };
+
+  it('applyGiftCard sends PUT .../gift-card with the code and answers the cart', async () => {
+    const { client, calls } = setup(() =>
+      json(200, {
+        ...baseCart,
+        giftCardMinor: 1000,
+        amountDueMinor: 1500,
+        giftCardLast4: 'K7M2',
+      }),
+    );
+    const cart = await client.carts.applyGiftCard('c1', 'ABCD-EFGH-JKLM-K7M2');
+    expect(calls[0]).toMatchObject({
+      method: 'PUT',
+      url: `${BASE}/v1/carts/c1/gift-card`,
+      body: JSON.stringify({ code: 'ABCD-EFGH-JKLM-K7M2' }),
+    });
+    expect(cart.giftCardMinor).toBe(1000);
+    expect(cart.amountDueMinor).toBe(1500);
+    expect(cart.giftCardLast4).toBe('K7M2');
+  });
+
+  it('removeGiftCard sends DELETE .../gift-card', async () => {
+    const { client, calls } = setup(() => json(200, baseCart));
+    await client.carts.removeGiftCard('c1');
+    expect(calls[0]).toMatchObject({
+      method: 'DELETE',
+      url: `${BASE}/v1/carts/c1/gift-card`,
+    });
+    expect(calls[0]!.body).toBeUndefined();
+  });
+
+  it('a cart without gift card fields reads 0, totalMinor and null', async () => {
+    const { client } = setup(() => json(200, baseCart));
+    const cart = await client.carts.get('c1');
+    expect(cart.giftCardMinor).toBe(0);
+    expect(cart.amountDueMinor).toBe(2500);
+    expect(cart.giftCardLast4).toBeNull();
+  });
+
+  it('a 422 gift_card_invalid carries the top-level reason as details', async () => {
+    for (const reason of ['unknown', 'expired', 'empty', 'inactive'] as const) {
+      const { client } = setup(() =>
+        json(422, {
+          statusCode: 422,
+          error: 'gift_card_invalid',
+          message: 'This gift card cannot be used',
+          reason,
+        }),
+      );
+      const e = await rejection(client.carts.applyGiftCard('c1', 'X'));
+      expect(e.code).toBe('gift_card_invalid');
+      expect(e.status).toBe(422);
+      expect(e.details).toEqual({ reason });
+    }
+    const { client } = setup(() =>
+      json(422, { error: 'gift_card_invalid', reason: 'bogus' }),
+    );
+    const e = await rejection(client.carts.applyGiftCard('c1', 'X'));
+    expect(e.details).toEqual({ reason: 'unknown' });
+  });
+
+  it('cart_changed details carry the gift card fields, defaulting when absent', async () => {
+    const { client } = setup(() =>
+      json(409, {
+        error: 'cart_changed',
+        lines: [],
+        totalMinor: 2500,
+        giftCardMinor: 0,
+        amountDueMinor: 2500,
+        giftCardReason: 'expired',
+      }),
+    );
+    const e = await rejection(client.carts.get('c1'));
+    if (!e.is('cart_changed')) throw new Error('expected cart_changed');
+    expect(e.details.giftCardMinor).toBe(0);
+    expect(e.details.amountDueMinor).toBe(2500);
+    expect(e.details.giftCardReason).toBe('expired');
+
+    const old = setup(() =>
+      json(409, { error: 'cart_changed', lines: [], totalMinor: 5 }),
+    );
+    const o = await rejection(old.client.carts.get('c1'));
+    if (!o.is('cart_changed')) throw new Error('expected cart_changed');
+    expect(o.details.giftCardMinor).toBe(0);
+    expect(o.details.amountDueMinor).toBe(5);
+    expect(o.details.giftCardReason).toBeNull();
+  });
+
+  it('the agreements quote carries the gift card share, defaulting when absent', async () => {
+    const withCard = setup(() =>
+      json(200, {
+        orderNumber: 'A1',
+        documents: [],
+        agreementsHash: 'a'.repeat(64),
+        quote: {
+          totalMinor: 2500,
+          giftCardMinor: 1000,
+          amountDueMinor: 1500,
+          giftCardLast4: 'K7M2',
+        },
+      }),
+    );
+    const q = (await withCard.client.carts.agreements('c1')).quote!;
+    expect(q.giftCardMinor).toBe(1000);
+    expect(q.amountDueMinor).toBe(1500);
+    expect(q.giftCardLast4).toBe('K7M2');
+
+    const old = setup(() =>
+      json(200, {
+        orderNumber: 'A1',
+        documents: [],
+        agreementsHash: 'a'.repeat(64),
+        quote: { totalMinor: 2500 },
+      }),
+    );
+    const o = (await old.client.carts.agreements('c1')).quote!;
+    expect(o.giftCardMinor).toBe(0);
+    expect(o.amountDueMinor).toBe(2500);
+    expect(o.giftCardLast4).toBeNull();
+  });
+
+  it('a buyer order carries the gift card share, defaulting when absent', async () => {
+    const order = {
+      id: 'o1',
+      orderNumber: 'N1',
+      status: 'confirmed',
+      paymentStatus: 'paid',
+      currency: 'TRY',
+      subtotalMinor: 2000,
+      shippingMinor: 500,
+      totalMinor: 2500,
+      placedAt: null,
+      shippingAddress: null,
+      billingAddress: null,
+      lines: [],
+      shipments: [],
+      agreements: [],
+    };
+    const old = setup(() => json(200, order));
+    const a = await old.client.orders.get('o1', 't');
+    expect(a.giftCardMinor).toBe(0);
+    expect(a.amountDueMinor).toBe(2500);
+    expect(a.giftCardLast4).toBeNull();
+
+    const fresh = setup(() =>
+      json(200, {
+        ...order,
+        giftCardMinor: 1000,
+        amountDueMinor: 1500,
+        giftCardLast4: 'K7M2',
+      }),
+    );
+    const b = await fresh.client.orders.get('o1', 't');
+    expect(b.giftCardMinor).toBe(1000);
+    expect(b.amountDueMinor).toBe(1500);
+    expect(b.giftCardLast4).toBe('K7M2');
+  });
+
+  it('store.hasGiftCards is read as sent, and false on older APIs', async () => {
+    for (const [sent, read] of [
+      [false, false],
+      [true, true],
+      [undefined, false],
+    ] as const) {
+      const { client } = setup(() =>
+        json(200, {
+          name: 's',
+          ...(sent === undefined ? {} : { hasGiftCards: sent }),
+        }),
+      );
+      expect((await client.store.get()).hasGiftCards).toBe(read);
+    }
+  });
+});
+
 describe('options', () => {
   it('rejects an empty baseUrl, publishableKey or a bad timeout', () => {
     expect(() =>
@@ -1012,6 +1210,9 @@ describe('errors', () => {
         appliedCampaigns: [],
         pendingCampaigns: [],
         codeReason: null,
+        giftCardMinor: 0,
+        amountDueMinor: 5190,
+        giftCardReason: null,
       },
     },
     {

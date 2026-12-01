@@ -202,6 +202,8 @@ Path arguments (slugs, ids) that are empty, `.` or `..` reject with a
 | `carts.setShippingOption(cartId, optionId)`                                             | `PUT /v1/carts/:id/shipping-option`            | `Cart`                                                                                                                                                                                       |
 | `carts.applyCode(cartId, code)`                                                         | `PUT /v1/carts/:id/coupon`                     | `Cart` with the code applied (see [Discount codes](#discount-codes))                                                                                                                         |
 | `carts.removeCode(cartId)`                                                              | `DELETE /v1/carts/:id/coupon`                  | `Cart` without the code                                                                                                                                                                      |
+| `carts.applyGiftCard(cartId, code)`                                                     | `PUT /v1/carts/:id/gift-card`                  | `Cart` with the card's share (see [Gift cards](#gift-cards))                                                                                                                                 |
+| `carts.removeGiftCard(cartId)`                                                          | `DELETE /v1/carts/:id/gift-card`               | `Cart` without the card                                                                                                                                                                      |
 | `carts.agreements(cartId)`                                                              | `POST /v1/carts/:id/agreements`                | `CartAgreements` (see [Legal texts and agreements](#legal-texts-and-agreements))                                                                                                             |
 | `carts.checkout(cartId, { agreementsHash, turnstileToken? })`                           | `POST /v1/carts/:id/checkout`                  | `CheckoutResult` (see [Checkout challenge](#checkout-challenge))                                                                                                                             |
 | `orders.get(orderId, token)`                                                            | `GET /v1/orders/:id?token=`                    | `Order`                                                                                                                                                                                      |
@@ -354,6 +356,40 @@ agreements are loaded. `carts.agreements` answers with `quote`, the totals
 for this buyer: show those at the review step. Offer the code field only
 when `store.hasCodeCampaigns` is true.
 
+### Gift cards
+
+A cart carries one gift card. `carts.applyGiftCard(cartId, code)` enters it (a
+second card replaces the first) and answers the cart with the card's share;
+`carts.removeGiftCard(cartId)` takes it off. Codes are matched without regard
+to case, dashes or spaces (`XXXX-XXXX-XXXX-XXXX` or `XXXXXXXXXXXXXXXX`).
+
+A gift card is a payment, not a discount: `totalMinor` stays the total, the
+card pays `giftCardMinor` of it (its balance or the total, whichever is
+less) and `amountDueMinor = totalMinor - giftCardMinor` is what the buyer
+pays by card. `giftCardLast4` is the last four characters of the code; the
+full code is never returned. The same three fields are on `Order` and on the
+`carts.agreements` `quote`. A fully covered order (`amountDueMinor` 0)
+completes at checkout without a payment step. Absent on older APIs: read as
+0, `totalMinor` and null.
+
+```ts
+try {
+  const cart = await client.carts.applyGiftCard(cartId, code);
+  showGiftCard(cart.giftCardLast4, cart.giftCardMinor, cart.amountDueMinor);
+} catch (e) {
+  if (isStorefrontError(e) && e.is('gift_card_invalid')) {
+    showGiftCardReason(e.details.reason); // 'unknown' | 'expired' | 'empty' | 'inactive'
+  } else throw e;
+}
+```
+
+If the card stops paying between apply and checkout (expired, switched off,
+balance used by another order), checkout answers `cart_changed`: its details
+carry the new `giftCardMinor` and `amountDueMinor`, and `giftCardReason`
+(`GiftCardReason`) says why the card no longer pays, or is null when only
+the share changed. Offer the gift card field only when `store.hasGiftCards`
+is true.
+
 **Customer.** `phone` must be a Turkish mobile number (`05XX…`, `5XX…`,
 `+90…`, `0090…`; spaces, dashes, parentheses allowed); it comes back as
 `90XXXXXXXXXX`. Addresses use `{ name?, phone?, email?, address | line1 +
@@ -461,6 +497,7 @@ try {
 | `cart_incomplete`         | 409      | `{ missing }` (as `checkout_incomplete`)                                                                                                                     | `carts.agreements` on a cart without lines, customer or address: collect what is missing, then load the agreements                                                            |
 | `cart_changed`            | 409      | `{ lines, subtotalMinor, discountMinor, shippingMinor, shippingDiscountMinor, totalMinor, shippingOptions, appliedCampaigns, pendingCampaigns, codeReason }` | prices, shipping or a discount changed: show the new totals, let the buyer confirm, then call checkout again. Never re-submit silently.                                       |
 | `coupon_invalid`          | 422      | `{ reason: 'unknown' \| 'used_up' }`                                                                                                                         | `carts.applyCode`: no such active code (`unknown`), or a single-use code already used or reserved (`used_up`). The cart is unchanged.                                         |
+| `gift_card_invalid`       | 422      | `{ reason: 'unknown' \| 'expired' \| 'empty' \| 'inactive' }`                                                                                                | `carts.applyGiftCard`: no such card, past its expiry, balance 0, or switched off. The cart is unchanged.                                                                      |
 | `out_of_stock`            | 409      | `{ variantIds }`                                                                                                                                             | remove / reduce those lines                                                                                                                                                   |
 | `invalid_personalization` | 400, 409 | `{ lineIds? }` (409 at checkout)                                                                                                                             | 400: the text breaks the product's rule (or the product asks for none). 409: those lines' stored text is no longer valid: remove each line and add it again with a valid text |
 | `amount_out_of_range`     | 400      |                                                                                                                                                              | total not representable                                                                                                                                                       |

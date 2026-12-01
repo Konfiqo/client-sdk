@@ -657,6 +657,56 @@ describe('useCart', () => {
     expect(result.current.cart).toBe(cart);
   });
 
+  it('applyGiftCard and removeGiftCard write through and replace the cart', async () => {
+    const client = mockClient();
+    const applied = makeCart('c1', {
+      giftCardMinor: 1000,
+      amountDueMinor: 1500,
+      giftCardLast4: 'K7M2',
+    });
+    client.carts.get.mockResolvedValue(makeCart('c1'));
+    client.carts.applyGiftCard.mockResolvedValue(applied);
+    client.carts.removeGiftCard.mockResolvedValue(makeCart('c1'));
+    const { result } = renderHook(() => useCart(), {
+      wrapper: wrapper(client, memoryStorage({ [KEY]: 'c1' })),
+    });
+    await waitFor(() => expect(result.current.cart?.id).toBe('c1'));
+    await act(async () => {
+      await result.current.applyGiftCard('ABCD-EFGH-JKLM-K7M2');
+    });
+    expect(client.carts.applyGiftCard).toHaveBeenCalledWith(
+      'c1',
+      'ABCD-EFGH-JKLM-K7M2',
+    );
+    expect(result.current.cart).toBe(applied);
+    await act(async () => {
+      await result.current.removeGiftCard();
+    });
+    expect(client.carts.removeGiftCard).toHaveBeenCalledWith('c1');
+    expect(result.current.cart?.giftCardLast4).toBeNull();
+  });
+
+  it('applyGiftCard surfaces gift_card_invalid and keeps the cart', async () => {
+    const client = mockClient();
+    const cart = makeCart('c1');
+    client.carts.get.mockResolvedValue(cart);
+    client.carts.applyGiftCard.mockRejectedValue(
+      apiError('gift_card_invalid', 422, { reason: 'empty' }),
+    );
+    const { result } = renderHook(() => useCart(), {
+      wrapper: wrapper(client, memoryStorage({ [KEY]: 'c1' })),
+    });
+    await waitFor(() => expect(result.current.cart).toBe(cart));
+    await act(async () => {
+      await expect(result.current.applyGiftCard('X')).rejects.toMatchObject({
+        code: 'gift_card_invalid',
+        details: { reason: 'empty' },
+      });
+    });
+    expect(result.current.error).toMatchObject({ code: 'gift_card_invalid' });
+    expect(result.current.cart).toBe(cart);
+  });
+
   it('a cart whose payment failed shows up open again on refresh', async () => {
     const client = mockClient();
     client.carts.get

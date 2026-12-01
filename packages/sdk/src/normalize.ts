@@ -6,6 +6,7 @@ import type {
   CartInvoice,
   CartLine,
   CouponReason,
+  GiftCardReason,
   Order,
   PendingCampaign,
   Store,
@@ -34,6 +35,36 @@ const REASONS: ReadonlySet<string> = new Set<CouponReason>([
 
 export function normalizeReason(v: unknown): CouponReason | null {
   return typeof v === 'string' && REASONS.has(v) ? (v as CouponReason) : null;
+}
+
+const GIFT_CARD_REASONS: ReadonlySet<string> = new Set<GiftCardReason>([
+  'unknown',
+  'expired',
+  'empty',
+  'inactive',
+]);
+
+export function normalizeGiftCardReason(v: unknown): GiftCardReason | null {
+  return typeof v === 'string' && GIFT_CARD_REASONS.has(v)
+    ? (v as GiftCardReason)
+    : null;
+}
+
+/** The gift card share of a total: absent fields read as no card. */
+export function normalizeGiftCard(
+  r: Record<string, unknown>,
+  totalMinor: number,
+): {
+  giftCardMinor: number;
+  amountDueMinor: number;
+  giftCardLast4: string | null;
+} {
+  return {
+    giftCardMinor: num(r.giftCardMinor),
+    amountDueMinor:
+      typeof r.amountDueMinor === 'number' ? r.amountDueMinor : totalMinor,
+    giftCardLast4: typeof r.giftCardLast4 === 'string' ? r.giftCardLast4 : null,
+  };
 }
 
 export function normalizeCampaigns(v: unknown): AppliedCampaign[] {
@@ -96,6 +127,7 @@ export function normalizeCart(c: Cart): Cart {
     pendingCampaigns: normalizePending(r.pendingCampaigns),
     couponCode: typeof r.couponCode === 'string' ? r.couponCode : null,
     codeReason: normalizeReason(r.codeReason),
+    ...normalizeGiftCard(r, num(r.totalMinor)),
   };
 }
 
@@ -108,6 +140,7 @@ export function normalizeOrder(o: Order): Order {
     taxMinor: num(r.taxMinor),
     pricesIncludeTax: r.pricesIncludeTax !== false,
     appliedCampaigns: normalizeCampaigns(r.appliedCampaigns),
+    ...normalizeGiftCard(r, num(r.totalMinor)),
     lines: (Array.isArray(r.lines) ? r.lines : []).map((l) => ({
       ...(l as object),
       discountMinor: num((l as Record<string, unknown>).discountMinor),
@@ -129,6 +162,7 @@ export function normalizeAgreements(a: CartAgreements): CartAgreements {
         appliedCampaigns: normalizeCampaigns(q.appliedCampaigns),
         pendingCampaigns: normalizePending(q.pendingCampaigns),
         codeReason: normalizeReason(q.codeReason),
+        ...normalizeGiftCard(q, num(q.totalMinor)),
       }
     : null;
   return { ...a, quote };
@@ -137,7 +171,7 @@ export function normalizeAgreements(a: CartAgreements): CartAgreements {
 /**
  * Flags absent on older APIs: `hasCodeCampaigns` true (the code field
  * stays), `companyInvoice` false (no Kurumsal choice), `pricesIncludeTax`
- * true (no "+ KDV").
+ * true (no "+ KDV"), `hasGiftCards` false (no gift card field).
  */
 export function normalizeStore(s: Store): Store {
   const r = s as unknown as Record<string, unknown>;
@@ -146,5 +180,6 @@ export function normalizeStore(s: Store): Store {
     hasCodeCampaigns: r.hasCodeCampaigns !== false,
     companyInvoice: r.companyInvoice === true,
     pricesIncludeTax: r.pricesIncludeTax !== false,
+    hasGiftCards: r.hasGiftCards === true,
   };
 }

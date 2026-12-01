@@ -87,6 +87,8 @@ describe('useCheckout', () => {
         lines: [],
         subtotalMinor: 1000,
         discountMinor: 0,
+        taxMinor: 0,
+        pricesIncludeTax: true,
         shippingMinor: 200,
         shippingDiscountMinor: 0,
         totalMinor: 1200,

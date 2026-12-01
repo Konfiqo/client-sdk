@@ -18,6 +18,8 @@ export type CheckoutMissing =
   | 'lines'
   | 'customer'
   | 'identityNumber'
+  /** A company invoice without a (valid) tax number. */
+  | 'invoice.taxNumber'
   | 'shippingAddress'
   | 'shippingOption';
 
@@ -31,12 +33,22 @@ export type BuyerDetailField =
   | 'email'
   | 'phone'
   | 'identityNumber'
+  /** A company invoice: the payment provider refused its VKN. */
+  | 'invoice.taxNumber'
+  /** A company invoice on a store that no longer takes one. */
+  | 'invoice'
   | `shippingAddress.${string}`
   | `billingAddress.${string}`;
 
 /** One validation problem of an `invalid_request`. */
 export interface ValidationIssue {
-  /** Dotted path of the field (`phone`, `shipping.city`, …). */
+  /**
+   * Dotted path of the field (`phone`, `shipping.city`, …). For the invoice
+   * choice: `invoice.taxNumber`, `invoice.title`, `invoice.taxOffice`, and
+   * `invoice` when the store takes no company invoice
+   * (`Store.companyInvoice` false); `identityNumber` is also reported for a
+   * failed TCKN checksum.
+   */
   path: string;
   /** What is wrong with it (never echoes the submitted value). */
   message: string;
@@ -56,6 +68,10 @@ export interface StorefrontErrorDetailsMap {
     shippingMinor: number;
     /** Shipping discount, minor units (0 when absent). */
     shippingDiscountMinor: number;
+    /** KDV added on net prices, minor units (0 when absent). */
+    taxMinor: number;
+    /** Whether the prices include KDV (`true` when absent). */
+    pricesIncludeTax: boolean;
     totalMinor: number;
     shippingOptions: ShippingOption[];
     /** Campaigns that discount the cart now (`[]` when absent). */
@@ -398,6 +414,8 @@ function apiError(
         discountMinor: n(b.discountMinor),
         shippingMinor: n(b.shippingMinor),
         shippingDiscountMinor: n(b.shippingDiscountMinor),
+        taxMinor: n(b.taxMinor),
+        pricesIncludeTax: b.pricesIncludeTax !== false,
         totalMinor: n(b.totalMinor),
         shippingOptions: arr<ShippingOption>(b.shippingOptions),
         appliedCampaigns: normalizeCampaigns(b.appliedCampaigns),

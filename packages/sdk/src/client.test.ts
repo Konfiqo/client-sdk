@@ -689,6 +689,8 @@ describe('coupon codes and campaign discounts', () => {
       discountMinor: 200,
       shippingMinor: 500,
       shippingDiscountMinor: 0,
+      taxMinor: 0,
+      pricesIncludeTax: true,
       totalMinor: 2300,
       appliedCampaigns: [
         {
@@ -727,6 +729,8 @@ describe('coupon codes and campaign discounts', () => {
       discountMinor: 0,
       shippingMinor: 0,
       shippingDiscountMinor: 0,
+      taxMinor: 0,
+      pricesIncludeTax: true,
       totalMinor: 2500,
       appliedCampaigns: [],
       pendingCampaigns: [],
@@ -996,11 +1000,13 @@ describe('errors', () => {
         shippingOptions: [{ id: 'standard', priceMinor: 4990 }],
       },
       details: {
-        lines: lines.map((l) => ({ ...l, discountMinor: 0 })),
+        lines: lines.map((l) => ({ ...l, discountMinor: 0, taxMinor: 0 })),
         subtotalMinor: 200,
         discountMinor: 0,
         shippingMinor: 4990,
         shippingDiscountMinor: 0,
+        taxMinor: 0,
+        pricesIncludeTax: true,
         totalMinor: 5190,
         shippingOptions: [{ id: 'standard', priceMinor: 4990 }],
         appliedCampaigns: [],
@@ -1798,5 +1804,214 @@ describe('blog', () => {
     const e = await rejection(client.blog.get('nope'));
     expect(e.code).toBe('blog_post_not_found');
     expect(e.status).toBe(404);
+  });
+});
+
+describe('invoice choice and KDV on net prices', () => {
+  const buyer = {
+    email: 'a@b.co',
+    name: 'Ayşe',
+    surname: 'Yılmaz',
+    phone: '0532 123 45 67',
+  };
+  const company = {
+    kind: 'company' as const,
+    title: 'Acme AŞ',
+    taxNumber: '1234567890',
+    taxOffice: 'Kadıköy',
+  };
+  const cartBody = {
+    id: 'c1',
+    status: 'open',
+    currency: 'TRY',
+    lines: [{ id: 'v1', variantId: 'v1', quantity: 1, lineTotalMinor: 1000 }],
+    subtotalMinor: 1000,
+    shippingMinor: 0,
+    totalMinor: 1200,
+    shippingOption: null,
+    customer: null,
+    shippingAddress: null,
+    billingAddress: null,
+    expiresAt: '2026-12-02T00:00:00.000Z',
+  };
+
+  it('setCustomer sends a company invoice without identityNumber', async () => {
+    const { client, calls } = setup();
+    await client.carts.setCustomer('c1', { ...buyer, invoice: company });
+    expect(JSON.parse(calls[0]!.body!)).toEqual({
+      ...buyer,
+      invoice: company,
+    });
+  });
+
+  it('setCustomer may omit the company taxNumber (the service keeps the stored VKN)', async () => {
+    const { client, calls } = setup();
+    const { taxNumber: _vkn, ...kept } = company;
+    expectTypeOf(kept).toMatchTypeOf<import('./index').InvoiceInput>();
+    await client.carts.setCustomer('c1', { ...buyer, invoice: kept });
+    expect(JSON.parse(calls[0]!.body!)).toEqual({ ...buyer, invoice: kept });
+  });
+
+  it('store.companyInvoice and store.pricesIncludeTax are read as sent; absent: false / true', async () => {
+    for (const [sent, read] of [
+      [{}, { companyInvoice: false, pricesIncludeTax: true }],
+      [
+        { companyInvoice: true, pricesIncludeTax: false },
+        { companyInvoice: true, pricesIncludeTax: false },
+      ],
+      [
+        { companyInvoice: false, pricesIncludeTax: true },
+        { companyInvoice: false, pricesIncludeTax: true },
+      ],
+    ] as const) {
+      const { client } = setup(() => json(200, { name: 's', ...sent }));
+      const store = await client.store.get();
+      expect({
+        companyInvoice: store.companyInvoice,
+        pricesIncludeTax: store.pricesIncludeTax,
+      }).toEqual(read);
+    }
+    expectTypeOf<
+      import('./index').Store['companyInvoice']
+    >().toEqualTypeOf<boolean>();
+    expectTypeOf<
+      import('./index').Store['pricesIncludeTax']
+    >().toEqualTypeOf<boolean>();
+  });
+
+  it('a cart parses invoice, taxMinor and pricesIncludeTax', async () => {
+    const { client } = setup(() =>
+      json(200, {
+        ...cartBody,
+        taxMinor: 200,
+        pricesIncludeTax: false,
+        lines: [{ ...cartBody.lines[0], taxMinor: 200 }],
+        customer: {
+          ...buyer,
+          identityNumberProvided: false,
+          invoice: {
+            kind: 'company',
+            title: 'Acme AŞ',
+            taxNumberLast4: '7890',
+            taxOffice: 'Kadıköy',
+          },
+        },
+      }),
+    );
+    const cart = await client.carts.get('c1');
+    expect(cart.taxMinor).toBe(200);
+    expect(cart.pricesIncludeTax).toBe(false);
+    expect(cart.lines[0]!.taxMinor).toBe(200);
+    expect(cart.customer?.invoice).toEqual({
+      kind: 'company',
+      title: 'Acme AŞ',
+      taxNumberLast4: '7890',
+      taxOffice: 'Kadıköy',
+    });
+  });
+
+  it('an older API without the fields reads as 0 / included / person', async () => {
+    const { client } = setup(() =>
+      json(200, {
+        ...cartBody,
+        customer: { ...buyer, identityNumberProvided: true },
+      }),
+    );
+    const cart = await client.carts.get('c1');
+    expect(cart.taxMinor).toBe(0);
+    expect(cart.pricesIncludeTax).toBe(true);
+    expect(cart.lines[0]!.taxMinor).toBe(0);
+    expect(cart.customer?.invoice).toEqual({ kind: 'person' });
+  });
+
+  it('the agreements quote and cart_changed carry the tax, defaulting when absent', async () => {
+    const q = setup(() =>
+      json(200, {
+        orderNumber: 'N1',
+        documents: [],
+        agreementsHash: HASH,
+        quote: { totalMinor: 1200, taxMinor: 200, pricesIncludeTax: false },
+      }),
+    );
+    const a = await q.client.carts.agreements('c1');
+    expect(a.quote?.taxMinor).toBe(200);
+    expect(a.quote?.pricesIncludeTax).toBe(false);
+    const old = setup(() =>
+      json(200, {
+        orderNumber: 'N1',
+        documents: [],
+        agreementsHash: HASH,
+        quote: { totalMinor: 1000 },
+      }),
+    );
+    const b = await old.client.carts.agreements('c1');
+    expect(b.quote?.taxMinor).toBe(0);
+    expect(b.quote?.pricesIncludeTax).toBe(true);
+
+    const c = setup(() =>
+      json(409, {
+        error: 'cart_changed',
+        lines: [],
+        taxMinor: 200,
+        pricesIncludeTax: false,
+        totalMinor: 1200,
+      }),
+    );
+    const e = await rejection(c.client.carts.get('c1'));
+    if (!e.is('cart_changed')) throw new Error('expected cart_changed');
+    expect(e.details.taxMinor).toBe(200);
+    expect(e.details.pricesIncludeTax).toBe(false);
+    const o = setup(() =>
+      json(409, { error: 'cart_changed', lines: [], totalMinor: 5 }),
+    );
+    const f = await rejection(o.client.carts.get('c1'));
+    if (!f.is('cart_changed')) throw new Error('expected cart_changed');
+    expect(f.details.taxMinor).toBe(0);
+    expect(f.details.pricesIncludeTax).toBe(true);
+  });
+
+  it('a buyer order carries taxMinor and pricesIncludeTax, defaulting when absent', async () => {
+    const order = {
+      id: 'o1',
+      orderNumber: 'N1',
+      status: 'confirmed',
+      paymentStatus: 'paid',
+      currency: 'TRY',
+      subtotalMinor: 1000,
+      shippingMinor: 0,
+      totalMinor: 1200,
+      placedAt: null,
+      shippingAddress: null,
+      billingAddress: null,
+      lines: [],
+      shipments: [],
+      agreements: [],
+    };
+    const old = await setup(() => json(200, order)).client.orders.get(
+      'o1',
+      't',
+    );
+    expect(old.taxMinor).toBe(0);
+    expect(old.pricesIncludeTax).toBe(true);
+    const fresh = await setup(() =>
+      json(200, { ...order, taxMinor: 200, pricesIncludeTax: false }),
+    ).client.orders.get('o1', 't');
+    expect(fresh.taxMinor).toBe(200);
+    expect(fresh.pricesIncludeTax).toBe(false);
+  });
+
+  it('invalid_buyer_details can name invoice (no company invoice) and invoice.taxNumber', () => {
+    expectTypeOf<'invoice'>().toMatchTypeOf<
+      import('./index').BuyerDetailField
+    >();
+    expectTypeOf<'invoice.taxNumber'>().toMatchTypeOf<
+      import('./index').BuyerDetailField
+    >();
+  });
+
+  it('checkout readiness can list invoice.taxNumber', () => {
+    expectTypeOf<'invoice.taxNumber'>().toMatchTypeOf<
+      import('./index').CheckoutMissing
+    >();
   });
 });

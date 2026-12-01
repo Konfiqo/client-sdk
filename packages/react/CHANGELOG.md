@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.0
+
+- Requires `@konfiqo/storefront-sdk` `^0.11.0` (invoice choice on the cart
+  customer, KDV on net prices). The re-exported types carry the new fields.
+
 ## 0.10.0
 
 - Requires `@konfiqo/storefront-sdk` `^0.10.0` (coupon codes and campaign

@@ -3,6 +3,7 @@ import type {
   AppliedCampaign,
   Cart,
   CartAgreements,
+  CartInvoice,
   CartLine,
   CouponReason,
   Order,
@@ -54,13 +55,38 @@ export function normalizePending(v: unknown): PendingCampaign[] {
 }
 
 export function normalizeCartLine(l: Record<string, unknown>): CartLine {
-  return { ...l, discountMinor: num(l.discountMinor) } as unknown as CartLine;
+  return {
+    ...l,
+    discountMinor: num(l.discountMinor),
+    taxMinor: num(l.taxMinor),
+  } as unknown as CartLine;
+}
+
+/** No `invoice` (older API, or a person invoice): `{ kind: 'person' }`. */
+function normalizeInvoice(v: unknown): CartInvoice {
+  if (isObject(v) && v.kind === 'company') {
+    return {
+      kind: 'company',
+      title: text(v.title),
+      taxNumberLast4: text(v.taxNumberLast4),
+      taxOffice: text(v.taxOffice),
+    };
+  }
+  return { kind: 'person' };
 }
 
 export function normalizeCart(c: Cart): Cart {
   const r = c as unknown as Record<string, unknown>;
   return {
     ...c,
+    ...(isObject(r.customer) && {
+      customer: {
+        ...r.customer,
+        invoice: normalizeInvoice(r.customer.invoice),
+      } as unknown as Cart['customer'],
+    }),
+    taxMinor: num(r.taxMinor),
+    pricesIncludeTax: r.pricesIncludeTax !== false,
     lines: (Array.isArray(r.lines) ? r.lines : []).map((l) =>
       normalizeCartLine(l as Record<string, unknown>),
     ),
@@ -79,6 +105,8 @@ export function normalizeOrder(o: Order): Order {
     ...o,
     discountMinor: num(r.discountMinor),
     shippingDiscountMinor: num(r.shippingDiscountMinor),
+    taxMinor: num(r.taxMinor),
+    pricesIncludeTax: r.pricesIncludeTax !== false,
     appliedCampaigns: normalizeCampaigns(r.appliedCampaigns),
     lines: (Array.isArray(r.lines) ? r.lines : []).map((l) => ({
       ...(l as object),
@@ -95,6 +123,8 @@ export function normalizeAgreements(a: CartAgreements): CartAgreements {
         discountMinor: num(q.discountMinor),
         shippingMinor: num(q.shippingMinor),
         shippingDiscountMinor: num(q.shippingDiscountMinor),
+        taxMinor: num(q.taxMinor),
+        pricesIncludeTax: q.pricesIncludeTax !== false,
         totalMinor: num(q.totalMinor),
         appliedCampaigns: normalizeCampaigns(q.appliedCampaigns),
         pendingCampaigns: normalizePending(q.pendingCampaigns),
@@ -104,8 +134,17 @@ export function normalizeAgreements(a: CartAgreements): CartAgreements {
   return { ...a, quote };
 }
 
-/** `hasCodeCampaigns` absent (older API): true, so the code field stays. */
+/**
+ * Flags absent on older APIs: `hasCodeCampaigns` true (the code field
+ * stays), `companyInvoice` false (no Kurumsal choice), `pricesIncludeTax`
+ * true (no "+ KDV").
+ */
 export function normalizeStore(s: Store): Store {
   const r = s as unknown as Record<string, unknown>;
-  return { ...s, hasCodeCampaigns: r.hasCodeCampaigns !== false };
+  return {
+    ...s,
+    hasCodeCampaigns: r.hasCodeCampaigns !== false,
+    companyInvoice: r.companyInvoice === true,
+    pricesIncludeTax: r.pricesIncludeTax !== false,
+  };
 }

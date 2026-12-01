@@ -174,6 +174,10 @@ export interface AgreementsQuote {
   discountMinor: number;
   shippingMinor: number;
   shippingDiscountMinor: number;
+  /** KDV added on net prices, minor units. Absent on older APIs: 0. */
+  taxMinor: number;
+  /** Whether the prices include KDV. Absent on older APIs: true. */
+  pricesIncludeTax: boolean;
   totalMinor: number;
   appliedCampaigns: AppliedCampaign[];
   pendingCampaigns: PendingCampaign[];
@@ -253,6 +257,19 @@ export interface Store {
    * so a storefront keeps offering the field there.
    */
   hasCodeCampaigns: boolean;
+  /**
+   * Whether the store takes company (Kurumsal) invoices. Offer the
+   * Bireysel/Kurumsal choice only when true; otherwise send no company
+   * `invoice` (the service refuses it at `invoice`). Absent on older API
+   * versions: read as `false`.
+   */
+  companyInvoice: boolean;
+  /**
+   * Whether catalog prices include KDV. `false` on a net-price store: show
+   * "+ KDV" next to prices (the cart adds KDV on top). Absent on older API
+   * versions: read as `true`.
+   */
+  pricesIncludeTax: boolean;
 }
 
 /** The marketing consent text served in `Store.marketingConsent`. */
@@ -443,6 +460,11 @@ export interface CartLine {
    */
   discountMinor: number;
   /**
+   * KDV added on this line on net prices, minor units; 0 when the prices
+   * include tax. Absent on older APIs: the SDK reads it as 0.
+   */
+  taxMinor: number;
+  /**
    * The buyer's text for this line, or null. Required: older servers omit
    * it (treat it as null there).
    */
@@ -502,6 +524,37 @@ export interface Address {
   country: 'TR';
 }
 
+/**
+ * The invoice choice as the cart stores it. The tax number is never
+ * returned in full: only its last four digits.
+ */
+export type CartInvoice =
+  | { kind: 'person' }
+  | {
+      kind: 'company';
+      title: string;
+      taxNumberLast4: string;
+      taxOffice: string;
+    };
+
+/** The invoice choice of `carts.setCustomer`. */
+export type InvoiceInput =
+  | { kind: 'person' }
+  | {
+      kind: 'company';
+      /** Company title, at most 200 characters. */
+      title: string;
+      /**
+       * VKN: 10 digits with a valid checksum. Sealed, never returned. May be
+       * left out when the cart already has a company invoice with a VKN
+       * (`CartInvoice.taxNumberLast4` not empty): the stored one is kept.
+       * Required otherwise (400 at `invoice.taxNumber`).
+       */
+      taxNumber?: string;
+      /** Tax office, at most 100 characters. */
+      taxOffice: string;
+    };
+
 /** The buyer as stored on a cart. The identity number is never returned. */
 export interface CartCustomer {
   /** E-mail address. */
@@ -514,6 +567,11 @@ export interface CartCustomer {
   phone: string;
   /** Whether an identity number (TC kimlik no) is on file. */
   identityNumberProvided: boolean;
+  /**
+   * The invoice choice. Absent on older APIs: the SDK reads it as
+   * `{ kind: 'person' }`.
+   */
+  invoice: CartInvoice;
 }
 
 /** The cart view every cart route answers. */
@@ -542,9 +600,19 @@ export interface Cart {
   shippingDiscountMinor: number;
   /**
    * Total to pay, minor units: subtotal - discount + shipping - shipping
-   * discount.
+   * discount + tax.
    */
   totalMinor: number;
+  /**
+   * KDV added on top of net prices, minor units; 0 when the prices already
+   * include it. Absent on older APIs: the SDK reads it as 0.
+   */
+  taxMinor: number;
+  /**
+   * Whether the catalog prices include KDV. When false, `taxMinor` is added
+   * to the total. Absent on older APIs: the SDK reads it as true.
+   */
+  pricesIncludeTax: boolean;
   /**
    * The campaigns that discount this cart. Absent on older APIs: the SDK
    * reads it as `[]`.
@@ -614,10 +682,16 @@ export interface CustomerInput {
    */
   phone: string;
   /**
-   * TC kimlik no, exactly 11 digits. Sealed, never returned. Omitted, the
-   * one already on the cart is kept.
+   * TC kimlik no, 11 digits with a valid checksum. Required for a person
+   * invoice (omitted, the one already on the cart is kept); leave it out
+   * for a company invoice. Sealed, never returned.
    */
   identityNumber?: string;
+  /**
+   * Personal or company invoice. Omitted means a person invoice. Switching
+   * back from a company to a person clears the company fields.
+   */
+  invoice?: InvoiceInput;
   /**
    * Whether the buyer ticked the marketing consent box. Never pre-tick it:
    * the box starts unticked and only the buyer's own action sets it. Omitted
@@ -840,6 +914,10 @@ export interface Order {
   shippingDiscountMinor: number;
   /** The campaigns that applied. Absent on older APIs: the SDK reads it as `[]`. */
   appliedCampaigns: AppliedCampaign[];
+  /** KDV added on net prices, minor units. Absent on older APIs: the SDK reads it as 0. */
+  taxMinor: number;
+  /** Whether the prices included KDV. Absent on older APIs: the SDK reads it as true. */
+  pricesIncludeTax: boolean;
   /** Total paid, minor units. */
   totalMinor: number;
   /** When the order was placed (ISO date), or null. */

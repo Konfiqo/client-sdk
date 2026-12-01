@@ -31,6 +31,7 @@ const line = (variantId: string, quantity: number) => ({
   unitPriceMinor: 100,
   lineTotalMinor: 100 * quantity,
   discountMinor: 0,
+  taxMinor: 0,
 });
 
 describe('useCart', () => {

@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.10.0
+
+- New `carts.applyCode(cartId, code, options?)` (`PUT /v1/carts/:id/coupon`)
+  and `carts.removeCode(cartId, options?)` (`DELETE`): enter or remove a
+  coupon code; one code per cart, a second replaces the first.
+- New error code `coupon_invalid` (422): `details.reason` is `unknown` or
+  `used_up`.
+- `Cart` gains `discountMinor`, `shippingDiscountMinor`,
+  `appliedCampaigns` (`AppliedCampaign[]`), `pendingCampaigns`
+  (`PendingCampaign[]`), `couponCode` and `codeReason` (`CouponReason | null`:
+  why the entered code does not apply). `CartLine` gains `discountMinor`.
+  `totalMinor` is now `subtotal - discount + shipping - shippingDiscount`.
+  Absent on older APIs: read as 0 / `[]` / null.
+- `Order` gains `discountMinor`, `shippingDiscountMinor` and
+  `appliedCampaigns`; `OrderLine` gains `discountMinor`. Same defaults.
+- The `cart_changed` details gain `discountMinor`, `shippingDiscountMinor`,
+  `appliedCampaigns`, `pendingCampaigns` and `codeReason`; its `lines` carry
+  `discountMinor`.
+- New types `CouponReason`, `AppliedCampaign` and `PendingCampaign`.
+
 ## 0.9.0
 
 - New `orders.createReturn(orderId, token, { lines, note? }, options?)`: opens

@@ -318,6 +318,9 @@ export class CartStore {
   ) => this.write((id) => this.client.carts.setAddress(id, input));
   setShippingOption = (optionId: string) =>
     this.write((id) => this.client.carts.setShippingOption(id, optionId));
+  applyCode = (code: string) =>
+    this.write((id) => this.client.carts.applyCode(id, code));
+  removeCode = () => this.write((id) => this.client.carts.removeCode(id));
 
   /** The shipping options of the cart (empty when there is no cart yet). */
   shippingOptions = async (

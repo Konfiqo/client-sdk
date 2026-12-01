@@ -316,7 +316,7 @@ describe('routes', () => {
     '$name → $method $path',
     async ({ call, method, path, body }) => {
       const { client, calls } = setup();
-      await expect(call(client)).resolves.toEqual({ ok: true });
+      await expect(call(client)).resolves.toMatchObject({ ok: true });
       expect(calls).toHaveLength(1);
       const [c] = calls;
       expect(c!.method).toBe(method);
@@ -334,10 +334,10 @@ describe('routes', () => {
     },
   );
 
-  it('returns the parsed body as is', async () => {
+  it('keeps every field of the parsed body', async () => {
     const cart = { id: 'c1', status: 'open', lines: [], totalMinor: 0 };
     const { client } = setup(() => json(200, cart));
-    await expect(client.carts.create()).resolves.toEqual(cart);
+    await expect(client.carts.create()).resolves.toMatchObject(cart);
   });
 
   it('returns each checkout presentation, discriminated', async () => {
@@ -590,6 +590,213 @@ describe('relative /api base URL', () => {
   });
 });
 
+describe('coupon codes and campaign discounts', () => {
+  const line = {
+    id: 'v1',
+    variantId: 'v1',
+    quantity: 2,
+    personalization: null,
+    personalizationValid: true,
+    purchasable: true,
+    inStock: true,
+    productId: 'p1',
+    productSlug: 's',
+    productName: 'n',
+    variantTitle: null,
+    sku: 'k',
+    unitPriceMinor: 1000,
+    lineTotalMinor: 2000,
+  };
+  const baseCart = {
+    id: 'c1',
+    status: 'open',
+    currency: 'TRY',
+    lines: [line],
+    subtotalMinor: 2000,
+    shippingMinor: 500,
+    totalMinor: 2500,
+    shippingOption: null,
+    customer: null,
+    shippingAddress: null,
+    billingAddress: null,
+    expiresAt: '2026-12-02T00:00:00.000Z',
+  };
+
+  it('applyCode sends PUT .../coupon with the code and answers the cart', async () => {
+    const wire = {
+      ...baseCart,
+      lines: [{ ...line, discountMinor: 200 }],
+      discountMinor: 200,
+      shippingDiscountMinor: 100,
+      totalMinor: 2200,
+      appliedCampaigns: [
+        {
+          campaignId: 'k1',
+          buyerLabel: '10% off your first order',
+          discountMinor: 200,
+          shippingDiscountMinor: 100,
+        },
+      ],
+      pendingCampaigns: [{ campaignId: 'k2', buyerLabel: 'Members save 5%' }],
+      couponCode: 'SUMMER10',
+      codeReason: null,
+    };
+    const { client, calls } = setup(() => json(200, wire));
+    const cart = await client.carts.applyCode('c1', 'SUMMER10');
+    expect(calls[0]).toMatchObject({
+      method: 'PUT',
+      url: `${BASE}/v1/carts/c1/coupon`,
+      body: JSON.stringify({ code: 'SUMMER10' }),
+    });
+    expect(cart.discountMinor).toBe(200);
+    expect(cart.shippingDiscountMinor).toBe(100);
+    expect(cart.lines[0]!.discountMinor).toBe(200);
+    expect(cart.appliedCampaigns[0]!.buyerLabel).toBe(
+      '10% off your first order',
+    );
+    expect(cart.pendingCampaigns).toEqual([
+      { campaignId: 'k2', buyerLabel: 'Members save 5%' },
+    ]);
+    expect(cart.couponCode).toBe('SUMMER10');
+    expect(cart.codeReason).toBeNull();
+  });
+
+  it('removeCode sends DELETE .../coupon', async () => {
+    const { client, calls } = setup(() => json(200, baseCart));
+    await client.carts.removeCode('c1');
+    expect(calls[0]).toMatchObject({
+      method: 'DELETE',
+      url: `${BASE}/v1/carts/c1/coupon`,
+    });
+    expect(calls[0]!.body).toBeUndefined();
+  });
+
+  it('a cart without discount fields parses with defaults', async () => {
+    const { client } = setup(() => json(200, baseCart));
+    const cart = await client.carts.get('c1');
+    expect(cart.discountMinor).toBe(0);
+    expect(cart.shippingDiscountMinor).toBe(0);
+    expect(cart.appliedCampaigns).toEqual([]);
+    expect(cart.pendingCampaigns).toEqual([]);
+    expect(cart.couponCode).toBeNull();
+    expect(cart.codeReason).toBeNull();
+    expect(cart.lines[0]!.discountMinor).toBe(0);
+  });
+
+  it('a 422 coupon_invalid carries the top-level reason as details', async () => {
+    for (const reason of ['unknown', 'used_up'] as const) {
+      const { client } = setup(() =>
+        json(422, {
+          statusCode: 422,
+          error: 'coupon_invalid',
+          message: 'This code cannot be used',
+          reason,
+        }),
+      );
+      const e = await rejection(client.carts.applyCode('c1', 'X'));
+      expect(e.code).toBe('coupon_invalid');
+      expect(e.status).toBe(422);
+      expect(e.details).toEqual({ reason });
+    }
+  });
+
+  it('cart_changed details carry the discount fields, defaulting when absent', async () => {
+    const { client } = setup(() =>
+      json(409, {
+        error: 'cart_changed',
+        lines: [line],
+        subtotalMinor: 2000,
+        discountMinor: 200,
+        shippingMinor: 500,
+        shippingDiscountMinor: 500,
+        totalMinor: 1800,
+        shippingOptions: [],
+        appliedCampaigns: [
+          {
+            campaignId: 'k1',
+            buyerLabel: 'Free shipping',
+            discountMinor: 0,
+            shippingDiscountMinor: 500,
+          },
+        ],
+        pendingCampaigns: [],
+        codeReason: 'used_up',
+      }),
+    );
+    const e = await rejection(client.carts.get('c1'));
+    if (!e.is('cart_changed')) throw new Error('expected cart_changed');
+    expect(e.details.discountMinor).toBe(200);
+    expect(e.details.shippingDiscountMinor).toBe(500);
+    expect(e.details.appliedCampaigns).toHaveLength(1);
+    expect(e.details.pendingCampaigns).toEqual([]);
+    expect(e.details.codeReason).toBe('used_up');
+    expect(e.details.lines[0]!.discountMinor).toBe(0);
+
+    const old = setup(() =>
+      json(409, { error: 'cart_changed', lines: [], totalMinor: 5 }),
+    );
+    const o = await rejection(old.client.carts.get('c1'));
+    if (!o.is('cart_changed')) throw new Error('expected cart_changed');
+    expect(o.details.discountMinor).toBe(0);
+    expect(o.details.appliedCampaigns).toEqual([]);
+    expect(o.details.codeReason).toBeNull();
+  });
+
+  it('a buyer order carries discounts, defaulting when absent', async () => {
+    const order = {
+      id: 'o1',
+      orderNumber: 'N1',
+      status: 'confirmed',
+      paymentStatus: 'paid',
+      currency: 'TRY',
+      subtotalMinor: 2000,
+      shippingMinor: 500,
+      totalMinor: 2200,
+      placedAt: null,
+      shippingAddress: null,
+      billingAddress: null,
+      lines: [
+        {
+          productName: 'n',
+          sku: 'k',
+          unitPriceMinor: 1000,
+          quantity: 2,
+          lineTotalMinor: 2000,
+        },
+      ],
+      shipments: [],
+      agreements: [],
+    };
+    const old = setup(() => json(200, order));
+    const a = await old.client.orders.get('o1', 't');
+    expect(a.discountMinor).toBe(0);
+    expect(a.shippingDiscountMinor).toBe(0);
+    expect(a.appliedCampaigns).toEqual([]);
+    expect(a.lines[0]!.discountMinor).toBe(0);
+
+    const fresh = setup(() =>
+      json(200, {
+        ...order,
+        discountMinor: 200,
+        shippingDiscountMinor: 100,
+        appliedCampaigns: [
+          {
+            buyerLabel: 'SALE',
+            discountMinor: 200,
+            shippingDiscountMinor: 100,
+          },
+        ],
+        lines: [{ ...order.lines[0], discountMinor: 200 }],
+      }),
+    );
+    const b = await fresh.client.orders.get('o1', 't');
+    expect(b.discountMinor).toBe(200);
+    expect(b.shippingDiscountMinor).toBe(100);
+    expect(b.appliedCampaigns[0]!.buyerLabel).toBe('SALE');
+    expect(b.lines[0]!.discountMinor).toBe(200);
+  });
+});
+
 describe('options', () => {
   it('rejects an empty baseUrl, publishableKey or a bad timeout', () => {
     expect(() =>
@@ -714,11 +921,16 @@ describe('errors', () => {
         shippingOptions: [{ id: 'standard', priceMinor: 4990 }],
       },
       details: {
-        lines,
+        lines: lines.map((l) => ({ ...l, discountMinor: 0 })),
         subtotalMinor: 200,
+        discountMinor: 0,
         shippingMinor: 4990,
+        shippingDiscountMinor: 0,
         totalMinor: 5190,
         shippingOptions: [{ id: 'standard', priceMinor: 4990 }],
+        appliedCampaigns: [],
+        pendingCampaigns: [],
+        codeReason: null,
       },
     },
     {

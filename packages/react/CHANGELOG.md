@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.10.0
+
+- Requires `@konfiqo/storefront-sdk` `^0.10.0` (coupon codes and campaign
+  discounts).
+- `useCart()` gains `applyCode(code)` and `removeCode()`. Like every cart
+  write they replace the cart with the server's view and reject with a
+  `StorefrontHookError` (also set in `error`); a refused code is
+  `coupon_invalid`.
+
 ## 0.9.0
 
 - Requires `@konfiqo/storefront-sdk` `^0.9.0` (order returns).

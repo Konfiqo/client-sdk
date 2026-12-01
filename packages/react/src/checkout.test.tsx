@@ -86,9 +86,14 @@ describe('useCheckout', () => {
       apiError('cart_changed', 409, {
         lines: [],
         subtotalMinor: 1000,
+        discountMinor: 0,
         shippingMinor: 200,
+        shippingDiscountMinor: 0,
         totalMinor: 1200,
         shippingOptions: [{ id: 'standard', priceMinor: 200 }],
+        appliedCampaigns: [],
+        pendingCampaigns: [],
+        codeReason: null,
       }),
     );
     const { result } = renderHook(

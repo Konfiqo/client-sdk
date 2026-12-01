@@ -356,6 +356,44 @@ export interface ProductListQuery {
 
 // ---------------------------------------------------------------- carts
 
+/**
+ * Why an entered coupon code (or a campaign) did not apply:
+ * - `unknown`: no active campaign has this code;
+ * - `used_up`: a single-use code already taken, or a usage limit reached;
+ * - `expired` / `not_started`: outside the campaign's dates;
+ * - `min_subtotal`: the goods subtotal is below the campaign's minimum;
+ * - `first_order_only`: the campaign is for a buyer's first order;
+ * - `not_combinable_better`: a better campaign that cannot combine applies.
+ */
+export type CouponReason =
+  | 'expired'
+  | 'not_started'
+  | 'min_subtotal'
+  | 'first_order_only'
+  | 'used_up'
+  | 'not_combinable_better'
+  | 'unknown';
+
+/** A campaign that discounted a cart or an order, as the buyer sees it. */
+export interface AppliedCampaign {
+  /** The campaign id. Present on a cart; absent on an order. */
+  campaignId?: string;
+  /** The label to show the buyer (e.g. "10% off your first order"). */
+  buyerLabel: string;
+  /** Goods discount this campaign gave, minor units. */
+  discountMinor: number;
+  /** Shipping discount this campaign gave, minor units. */
+  shippingDiscountMinor: number;
+}
+
+/** A campaign that waits for the buyer's details (checkout); not applied yet. */
+export interface PendingCampaign {
+  /** The campaign id. */
+  campaignId?: string;
+  /** The label to show the buyer. */
+  buyerLabel: string;
+}
+
 /** Cart status. Only an `open` cart can change. */
 export type CartStatus = 'open' | 'ordered' | 'expired';
 
@@ -372,6 +410,11 @@ export interface CartLine {
   variantId: string;
   /** Units, 1–99. */
   quantity: number;
+  /**
+   * The campaign discount on this line's goods, minor units. Absent on
+   * older APIs: the SDK reads it as 0.
+   */
+  discountMinor: number;
   /**
    * The buyer's text for this line, or null. Required: older servers omit
    * it (treat it as null there).
@@ -458,10 +501,45 @@ export interface Cart {
   lines: CartLine[];
   /** Sum of line totals, minor units. */
   subtotalMinor: number;
-  /** Shipping price, minor units. */
+  /**
+   * Campaign discount on the goods (the sum of the line discounts), minor
+   * units. Absent on older APIs: the SDK reads it as 0.
+   */
+  discountMinor: number;
+  /** Shipping price before any shipping discount, minor units. */
   shippingMinor: number;
-  /** Total to pay, minor units. */
+  /**
+   * Campaign discount on the shipping price, minor units. Absent on older
+   * APIs: the SDK reads it as 0.
+   */
+  shippingDiscountMinor: number;
+  /**
+   * Total to pay, minor units: subtotal - discount + shipping - shipping
+   * discount.
+   */
   totalMinor: number;
+  /**
+   * The campaigns that discount this cart. Absent on older APIs: the SDK
+   * reads it as `[]`.
+   */
+  appliedCampaigns: AppliedCampaign[];
+  /**
+   * Campaigns that wait for the buyer's details at checkout (first order,
+   * per-customer limit, customer tier); not applied yet. Absent on older
+   * APIs: the SDK reads it as `[]`.
+   */
+  pendingCampaigns: PendingCampaign[];
+  /**
+   * The coupon code entered on the cart, or null. Absent on older APIs:
+   * the SDK reads it as null.
+   */
+  couponCode: string | null;
+  /**
+   * Why the entered code does not discount this cart now, or null (it
+   * applies, or no code is entered). Absent on older APIs: the SDK reads it
+   * as null.
+   */
+  codeReason: CouponReason | null;
   /** The selected shipping option id, or null when none (or no longer offered). */
   shippingOption: string | null;
   /** The buyer, or null before `setCustomer`. */
@@ -684,8 +762,13 @@ export interface OrderLine {
   unitPriceMinor: number;
   /** Units. */
   quantity: number;
-  /** Line total, minor units. */
+  /** Line total before the discount, minor units. */
   lineTotalMinor: number;
+  /**
+   * The campaign discount on this line, minor units (what a partial return
+   * of the line refunds less). Absent on older APIs: the SDK reads it as 0.
+   */
+  discountMinor: number;
   /** The buyer's text for this line; absent or null when there is none. */
   personalization?: string | null;
   /**
@@ -722,9 +805,15 @@ export interface Order {
   currency: string;
   /** Subtotal, minor units. */
   subtotalMinor: number;
-  /** Shipping, minor units. */
+  /** Shipping before any shipping discount, minor units. */
   shippingMinor: number;
-  /** Total, minor units. */
+  /** Campaign discount on the goods, minor units. Absent on older APIs: the SDK reads it as 0. */
+  discountMinor: number;
+  /** Campaign discount on shipping, minor units. Absent on older APIs: the SDK reads it as 0. */
+  shippingDiscountMinor: number;
+  /** The campaigns that applied. Absent on older APIs: the SDK reads it as `[]`. */
+  appliedCampaigns: AppliedCampaign[];
+  /** Total paid, minor units. */
   totalMinor: number;
   /** When the order was placed (ISO date), or null. */
   placedAt: string | null;

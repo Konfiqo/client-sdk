@@ -683,6 +683,81 @@ describe('coupon codes and campaign discounts', () => {
     expect(cart.lines[0]!.discountMinor).toBe(0);
   });
 
+  it('agreements carry the buyer-aware quote', async () => {
+    const quote = {
+      subtotalMinor: 2000,
+      discountMinor: 200,
+      shippingMinor: 500,
+      shippingDiscountMinor: 0,
+      totalMinor: 2300,
+      appliedCampaigns: [
+        {
+          campaignId: 'k1',
+          buyerLabel: '10% off your first order',
+          discountMinor: 200,
+          shippingDiscountMinor: 0,
+        },
+      ],
+      pendingCampaigns: [],
+      codeReason: null,
+    };
+    const { client } = setup(() =>
+      json(200, {
+        orderNumber: 'A1',
+        documents: [],
+        agreementsHash: 'a'.repeat(64),
+        quote,
+      }),
+    );
+    const a = await client.carts.agreements('c1');
+    expect(a.quote).toEqual(quote);
+  });
+
+  it('agreements quote fields default when partly absent, and the quote is null on older APIs', async () => {
+    const partial = setup(() =>
+      json(200, {
+        orderNumber: 'A1',
+        documents: [],
+        agreementsHash: 'a'.repeat(64),
+        quote: { totalMinor: 2500, codeReason: 'first_order_only' },
+      }),
+    );
+    expect((await partial.client.carts.agreements('c1')).quote).toEqual({
+      subtotalMinor: 0,
+      discountMinor: 0,
+      shippingMinor: 0,
+      shippingDiscountMinor: 0,
+      totalMinor: 2500,
+      appliedCampaigns: [],
+      pendingCampaigns: [],
+      codeReason: 'first_order_only',
+    });
+    const old = setup(() =>
+      json(200, {
+        orderNumber: 'A1',
+        documents: [],
+        agreementsHash: 'a'.repeat(64),
+      }),
+    );
+    expect((await old.client.carts.agreements('c1')).quote).toBeNull();
+  });
+
+  it('store.hasCodeCampaigns is read as sent, and true on older APIs', async () => {
+    for (const [sent, read] of [
+      [false, false],
+      [true, true],
+      [undefined, true],
+    ] as const) {
+      const { client } = setup(() =>
+        json(200, {
+          name: 's',
+          ...(sent === undefined ? {} : { hasCodeCampaigns: sent }),
+        }),
+      );
+      expect((await client.store.get()).hasCodeCampaigns).toBe(read);
+    }
+  });
+
   it('a 422 coupon_invalid carries the top-level reason as details', async () => {
     for (const reason of ['unknown', 'used_up'] as const) {
       const { client } = setup(() =>
@@ -1592,7 +1667,7 @@ describe('account and cart recovery', () => {
 });
 
 describe('legal documents and agreements', () => {
-  it('returns the agreements of the cart as sent', async () => {
+  it('returns the agreements of the cart as sent (no quote from an older API)', async () => {
     const body = {
       orderNumber: 'S-1001',
       documents: [
@@ -1602,7 +1677,7 @@ describe('legal documents and agreements', () => {
     };
     const { client } = setup(() => json(200, body));
     const out = await client.carts.agreements('c1');
-    expect(out).toEqual(body);
+    expect(out).toEqual({ ...body, quote: null });
     expectTypeOf(out).toEqualTypeOf<CartAgreements>();
   });
 

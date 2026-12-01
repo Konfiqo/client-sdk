@@ -1,5 +1,10 @@
 import { StorefrontError, errorFromResponse } from './errors';
-import { normalizeCart, normalizeOrder } from './normalize';
+import {
+  normalizeAgreements,
+  normalizeCart,
+  normalizeOrder,
+  normalizeStore,
+} from './normalize';
 import type {
   AddLineInput,
   AddressInput,
@@ -616,7 +621,7 @@ export function createStorefrontClient(
     getContent: (key, o) =>
       get<StoreContent>(() => `/v1/content/${seg(key)}`, o),
     store: {
-      get: (o) => get<Store>(() => '/v1/store', o),
+      get: async (o) => normalizeStore(await get<Store>(() => '/v1/store', o)),
     },
     blog: {
       list: (query = {}, o) =>
@@ -702,12 +707,14 @@ export function createStorefrontClient(
           { id: optionId },
           o,
         ),
-      agreements: (cartId, o) =>
-        request<CartAgreements>(
-          'POST',
-          () => `${cart(cartId)}/agreements`,
-          undefined,
-          o,
+      agreements: async (cartId, o) =>
+        normalizeAgreements(
+          await request<CartAgreements>(
+            'POST',
+            () => `${cart(cartId)}/agreements`,
+            undefined,
+            o,
+          ),
         ),
       checkout: async (cartId, o) => {
         // A request without a valid hash cannot succeed: refuse it here.

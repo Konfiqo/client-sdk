@@ -1,10 +1,13 @@
 import type {
+  AgreementsQuote,
   AppliedCampaign,
   Cart,
+  CartAgreements,
   CartLine,
   CouponReason,
   Order,
   PendingCampaign,
+  Store,
 } from './models';
 
 /**
@@ -82,4 +85,27 @@ export function normalizeOrder(o: Order): Order {
       discountMinor: num((l as Record<string, unknown>).discountMinor),
     })) as Order['lines'],
   };
+}
+
+export function normalizeAgreements(a: CartAgreements): CartAgreements {
+  const q = (a as unknown as Record<string, unknown>).quote;
+  const quote: AgreementsQuote | null = isObject(q)
+    ? {
+        subtotalMinor: num(q.subtotalMinor),
+        discountMinor: num(q.discountMinor),
+        shippingMinor: num(q.shippingMinor),
+        shippingDiscountMinor: num(q.shippingDiscountMinor),
+        totalMinor: num(q.totalMinor),
+        appliedCampaigns: normalizeCampaigns(q.appliedCampaigns),
+        pendingCampaigns: normalizePending(q.pendingCampaigns),
+        codeReason: normalizeReason(q.codeReason),
+      }
+    : null;
+  return { ...a, quote };
+}
+
+/** `hasCodeCampaigns` absent (older API): true, so the code field stays. */
+export function normalizeStore(s: Store): Store {
+  const r = s as unknown as Record<string, unknown>;
+  return { ...s, hasCodeCampaigns: r.hasCodeCampaigns !== false };
 }

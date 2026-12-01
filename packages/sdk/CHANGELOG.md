@@ -18,9 +18,21 @@
 - The `cart_changed` details gain `discountMinor`, `shippingDiscountMinor`,
   `appliedCampaigns`, `pendingCampaigns` and `codeReason`; its `lines` carry
   `discountMinor`.
-- New types `CouponReason`, `AppliedCampaign` and `PendingCampaign`.
-- The new `Cart`, `CartLine`, `Order` and `OrderLine` fields are required in
-  the types, so hand-built fixtures of these types need them.
+- `CartAgreements` gains `quote` (`AgreementsQuote`: `subtotalMinor`,
+  `discountMinor`, `shippingMinor`, `shippingDiscountMinor`, `totalMinor`,
+  `appliedCampaigns`, `pendingCampaigns`, `codeReason`): the totals for this
+  buyer, with first-order and per-customer conditions evaluated. Show them at
+  the review step. Null on older APIs; missing fields read as 0 / `[]` /
+  null.
+- `Store` gains `hasCodeCampaigns`: offer the code field only when true.
+  Absent on older APIs: read as `true`, so the field stays.
+- A code found no longer usable at checkout stays on the cart with
+  `codeReason` `used_up` or `unknown` until a code is applied again.
+- New types `CouponReason`, `AppliedCampaign`, `PendingCampaign` and
+  `AgreementsQuote`.
+- The new `Cart`, `CartLine`, `Order`, `OrderLine`, `CartAgreements` and
+  `Store` fields are required in the types, so hand-built fixtures of these
+  types need them.
 
 ## 0.9.0
 

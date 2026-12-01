@@ -157,6 +157,27 @@ export interface CartAgreements {
   documents: LegalDocument[];
   /** Hash of the shown texts (64 hex characters). Checkout refuses a stale one. */
   agreementsHash: string;
+  /**
+   * The totals the documents were filled with, for this buyer: conditions
+   * that need the buyer (first order, per-customer limit) are evaluated, so
+   * a first-order discount shows its amount or its `codeReason`, and
+   * `pendingCampaigns` is empty. Show these at the review step instead of the
+   * cart's buyer-free totals. Null on APIs older than 0.10.0's server side
+   * (show the cart's totals then).
+   */
+  quote: AgreementsQuote | null;
+}
+
+/** {@link CartAgreements.quote}: the same shapes as on {@link Cart}. */
+export interface AgreementsQuote {
+  subtotalMinor: number;
+  discountMinor: number;
+  shippingMinor: number;
+  shippingDiscountMinor: number;
+  totalMinor: number;
+  appliedCampaigns: AppliedCampaign[];
+  pendingCampaigns: PendingCampaign[];
+  codeReason: CouponReason | null;
 }
 
 /** The ad pixels a store configured (ids are validated by the API). */
@@ -226,6 +247,12 @@ export interface Store {
    * API versions. Treat absent or null as "show no checkbox".
    */
   marketingConsent?: MarketingConsentText | null;
+  /**
+   * Whether the store has an active campaign triggered by a code. Offer the
+   * code field only when true. Absent on older API versions: read as `true`,
+   * so a storefront keeps offering the field there.
+   */
+  hasCodeCampaigns: boolean;
 }
 
 /** The marketing consent text served in `Store.marketingConsent`. */

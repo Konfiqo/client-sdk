@@ -383,13 +383,16 @@ try {
 }
 ```
 
-If the card stops paying between apply and checkout (expired, switched off,
-balance used by another order), checkout answers `cart_changed`: its details
-carry the new `giftCardMinor` and `amountDueMinor`, and `giftCardReason`
-(`GiftCardReason`) says why the card no longer pays, or is null when only
-the share changed. The agreements call reads the card fresh too: its
-`quote.giftCardReason` says the same, so the review step can show it before
-checkout. Offer the gift card field only when `store.hasGiftCards` is true.
+If the card stops paying after it was applied (expired, switched off,
+balance used by another order), the agreements call reports it: its
+`quote` carries the new `giftCardMinor` and `amountDueMinor`, and
+`quote.giftCardReason` (`GiftCardReason`) says why the card no longer pays,
+or is null when only the share changed; show it at the review step. A card
+found `empty` stays on the cart (its balance may come back, e.g. from the
+buyer's own cancelled order) and pays nothing until it does. Checkout
+answers `cart_changed` only for a change after the agreements call: its
+details carry the same `giftCardMinor`, `amountDueMinor` and
+`giftCardReason`. Offer the gift card field only when `store.hasGiftCards` is true.
 
 **Customer.** `phone` must be a Turkish mobile number (`05XX…`, `5XX…`,
 `+90…`, `0090…`; spaces, dashes, parentheses allowed); it comes back as

@@ -1844,6 +1844,41 @@ describe('invoice choice and KDV on net prices', () => {
     });
   });
 
+  it('setCustomer may omit the company taxNumber (the service keeps the stored VKN)', async () => {
+    const { client, calls } = setup();
+    const { taxNumber: _vkn, ...kept } = company;
+    expectTypeOf(kept).toMatchTypeOf<import('./index').InvoiceInput>();
+    await client.carts.setCustomer('c1', { ...buyer, invoice: kept });
+    expect(JSON.parse(calls[0]!.body!)).toEqual({ ...buyer, invoice: kept });
+  });
+
+  it('store.companyInvoice and store.pricesIncludeTax are read as sent; absent: false / true', async () => {
+    for (const [sent, read] of [
+      [{}, { companyInvoice: false, pricesIncludeTax: true }],
+      [
+        { companyInvoice: true, pricesIncludeTax: false },
+        { companyInvoice: true, pricesIncludeTax: false },
+      ],
+      [
+        { companyInvoice: false, pricesIncludeTax: true },
+        { companyInvoice: false, pricesIncludeTax: true },
+      ],
+    ] as const) {
+      const { client } = setup(() => json(200, { name: 's', ...sent }));
+      const store = await client.store.get();
+      expect({
+        companyInvoice: store.companyInvoice,
+        pricesIncludeTax: store.pricesIncludeTax,
+      }).toEqual(read);
+    }
+    expectTypeOf<
+      import('./index').Store['companyInvoice']
+    >().toEqualTypeOf<boolean>();
+    expectTypeOf<
+      import('./index').Store['pricesIncludeTax']
+    >().toEqualTypeOf<boolean>();
+  });
+
   it('a cart parses invoice, taxMinor and pricesIncludeTax', async () => {
     const { client } = setup(() =>
       json(200, {
@@ -1963,6 +1998,15 @@ describe('invoice choice and KDV on net prices', () => {
     ).client.orders.get('o1', 't');
     expect(fresh.taxMinor).toBe(200);
     expect(fresh.pricesIncludeTax).toBe(false);
+  });
+
+  it('invalid_buyer_details can name invoice (no company invoice) and invoice.taxNumber', () => {
+    expectTypeOf<'invoice'>().toMatchTypeOf<
+      import('./index').BuyerDetailField
+    >();
+    expectTypeOf<'invoice.taxNumber'>().toMatchTypeOf<
+      import('./index').BuyerDetailField
+    >();
   });
 
   it('checkout readiness can list invoice.taxNumber', () => {

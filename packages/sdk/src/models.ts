@@ -257,6 +257,19 @@ export interface Store {
    * so a storefront keeps offering the field there.
    */
   hasCodeCampaigns: boolean;
+  /**
+   * Whether the store takes company (Kurumsal) invoices. Offer the
+   * Bireysel/Kurumsal choice only when true; otherwise send no company
+   * `invoice` (the service refuses it at `invoice`). Absent on older API
+   * versions: read as `false`.
+   */
+  companyInvoice: boolean;
+  /**
+   * Whether catalog prices include KDV. `false` on a net-price store: show
+   * "+ KDV" next to prices (the cart adds KDV on top). Absent on older API
+   * versions: read as `true`.
+   */
+  pricesIncludeTax: boolean;
 }
 
 /** The marketing consent text served in `Store.marketingConsent`. */
@@ -531,8 +544,13 @@ export type InvoiceInput =
       kind: 'company';
       /** Company title, at most 200 characters. */
       title: string;
-      /** VKN: 10 digits with a valid checksum. Sealed, never returned. */
-      taxNumber: string;
+      /**
+       * VKN: 10 digits with a valid checksum. Sealed, never returned. May be
+       * left out when the cart already has a company invoice with a VKN
+       * (`CartInvoice.taxNumberLast4` not empty): the stored one is kept.
+       * Required otherwise (400 at `invoice.taxNumber`).
+       */
+      taxNumber?: string;
       /** Tax office, at most 100 characters. */
       taxOffice: string;
     };

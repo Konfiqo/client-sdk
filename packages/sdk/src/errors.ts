@@ -33,6 +33,10 @@ export type BuyerDetailField =
   | 'email'
   | 'phone'
   | 'identityNumber'
+  /** A company invoice: the payment provider refused its VKN. */
+  | 'invoice.taxNumber'
+  /** A company invoice on a store that no longer takes one. */
+  | 'invoice'
   | `shippingAddress.${string}`
   | `billingAddress.${string}`;
 
@@ -40,8 +44,10 @@ export type BuyerDetailField =
 export interface ValidationIssue {
   /**
    * Dotted path of the field (`phone`, `shipping.city`, …). For the invoice
-   * choice: `invoice.taxNumber`, `invoice.title`, `invoice.taxOffice`;
-   * `identityNumber` is also reported for a failed TCKN checksum.
+   * choice: `invoice.taxNumber`, `invoice.title`, `invoice.taxOffice`, and
+   * `invoice` when the store takes no company invoice
+   * (`Store.companyInvoice` false); `identityNumber` is also reported for a
+   * failed TCKN checksum.
    */
   path: string;
   /** What is wrong with it (never echoes the submitted value). */

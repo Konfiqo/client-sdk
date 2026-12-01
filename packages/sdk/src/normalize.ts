@@ -134,8 +134,17 @@ export function normalizeAgreements(a: CartAgreements): CartAgreements {
   return { ...a, quote };
 }
 
-/** `hasCodeCampaigns` absent (older API): true, so the code field stays. */
+/**
+ * Flags absent on older APIs: `hasCodeCampaigns` true (the code field
+ * stays), `companyInvoice` false (no Kurumsal choice), `pricesIncludeTax`
+ * true (no "+ KDV").
+ */
 export function normalizeStore(s: Store): Store {
   const r = s as unknown as Record<string, unknown>;
-  return { ...s, hasCodeCampaigns: r.hasCodeCampaigns !== false };
+  return {
+    ...s,
+    hasCodeCampaigns: r.hasCodeCampaigns !== false,
+    companyInvoice: r.companyInvoice === true,
+    pricesIncludeTax: r.pricesIncludeTax !== false,
+  };
 }

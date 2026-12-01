@@ -1,4 +1,17 @@
-import type { CartLine, ReturnBlock, ShippingOption } from './models';
+import type {
+  AppliedCampaign,
+  CartLine,
+  CouponReason,
+  PendingCampaign,
+  ReturnBlock,
+  ShippingOption,
+} from './models';
+import {
+  normalizeCampaigns,
+  normalizeCartLine,
+  normalizePending,
+  normalizeReason,
+} from './normalize';
 
 /** `checkout_incomplete`: what the cart still lacks. */
 export type CheckoutMissing =
@@ -38,10 +51,26 @@ export interface StorefrontErrorDetailsMap {
   cart_changed: {
     lines: CartLine[];
     subtotalMinor: number;
+    /** Goods discount, minor units (0 when absent). */
+    discountMinor: number;
     shippingMinor: number;
+    /** Shipping discount, minor units (0 when absent). */
+    shippingDiscountMinor: number;
     totalMinor: number;
     shippingOptions: ShippingOption[];
+    /** Campaigns that discount the cart now (`[]` when absent). */
+    appliedCampaigns: AppliedCampaign[];
+    /** Campaigns waiting for the buyer's details (`[]` when absent). */
+    pendingCampaigns: PendingCampaign[];
+    /** Why the entered code does not apply now, or null. */
+    codeReason: CouponReason | null;
   };
+  /**
+   * `carts.applyCode` refused the code (422): `unknown` (no active campaign
+   * has it) or `used_up` (a single-use code already taken, or its limit
+   * reached). Let the buyer try another code.
+   */
+  coupon_invalid: { reason: 'unknown' | 'used_up' };
   /**
    * A personalization text is refused (400, no details) or, at checkout
    * (409), a line's stored text no longer satisfies the product's rule:
@@ -104,6 +133,8 @@ export type StorefrontApiErrorCode =
   // 409: the cart lacks lines, customer or address, so there is nothing to agree to.
   | 'cart_incomplete'
   | 'cart_changed'
+  // 422: the entered coupon code does not apply (`details.reason`: unknown or used_up).
+  | 'coupon_invalid'
   | 'invalid_personalization'
   | 'out_of_stock'
   | 'amount_out_of_range'
@@ -188,6 +219,7 @@ const API_CODES: ReadonlySet<string> = new Set<StorefrontApiErrorCode>([
   'agreements_changed',
   'cart_incomplete',
   'cart_changed',
+  'coupon_invalid',
   'invalid_personalization',
   'out_of_stock',
   'amount_out_of_range',
@@ -361,11 +393,20 @@ function apiError(
   switch (code) {
     case 'cart_changed':
       return new StorefrontError(code, status, message, {
-        lines: arr<CartLine>(b.lines),
+        lines: arr<Record<string, unknown>>(b.lines).map(normalizeCartLine),
         subtotalMinor: n(b.subtotalMinor),
+        discountMinor: n(b.discountMinor),
         shippingMinor: n(b.shippingMinor),
+        shippingDiscountMinor: n(b.shippingDiscountMinor),
         totalMinor: n(b.totalMinor),
         shippingOptions: arr<ShippingOption>(b.shippingOptions),
+        appliedCampaigns: normalizeCampaigns(b.appliedCampaigns),
+        pendingCampaigns: normalizePending(b.pendingCampaigns),
+        codeReason: normalizeReason(b.codeReason),
+      });
+    case 'coupon_invalid':
+      return new StorefrontError(code, status, message, {
+        reason: b.reason === 'used_up' ? 'used_up' : 'unknown',
       });
     case 'invalid_personalization':
       return new StorefrontError(

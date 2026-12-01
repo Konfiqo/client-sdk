@@ -30,6 +30,7 @@ const line = (variantId: string, quantity: number) => ({
   sku: 'SKU',
   unitPriceMinor: 100,
   lineTotalMinor: 100 * quantity,
+  discountMinor: 0,
 });
 
 describe('useCart', () => {
@@ -607,6 +608,52 @@ describe('useCart', () => {
     });
     expect(result.current.cart).toBe(cart);
     expect(storage.data.get(KEY)).toBe('c1');
+  });
+
+  it('applyCode and removeCode write through and replace the cart', async () => {
+    const client = mockClient();
+    const applied = makeCart('c1', {
+      discountMinor: 200,
+      couponCode: 'SUMMER10',
+    });
+    client.carts.get.mockResolvedValue(makeCart('c1'));
+    client.carts.applyCode.mockResolvedValue(applied);
+    client.carts.removeCode.mockResolvedValue(makeCart('c1'));
+    const { result } = renderHook(() => useCart(), {
+      wrapper: wrapper(client, memoryStorage({ [KEY]: 'c1' })),
+    });
+    await waitFor(() => expect(result.current.cart?.id).toBe('c1'));
+    await act(async () => {
+      await result.current.applyCode('SUMMER10');
+    });
+    expect(client.carts.applyCode).toHaveBeenCalledWith('c1', 'SUMMER10');
+    expect(result.current.cart).toBe(applied);
+    await act(async () => {
+      await result.current.removeCode();
+    });
+    expect(client.carts.removeCode).toHaveBeenCalledWith('c1');
+    expect(result.current.cart?.couponCode).toBeNull();
+  });
+
+  it('applyCode surfaces coupon_invalid and keeps the cart', async () => {
+    const client = mockClient();
+    const cart = makeCart('c1');
+    client.carts.get.mockResolvedValue(cart);
+    client.carts.applyCode.mockRejectedValue(
+      apiError('coupon_invalid', 422, { reason: 'used_up' }),
+    );
+    const { result } = renderHook(() => useCart(), {
+      wrapper: wrapper(client, memoryStorage({ [KEY]: 'c1' })),
+    });
+    await waitFor(() => expect(result.current.cart).toBe(cart));
+    await act(async () => {
+      await expect(result.current.applyCode('X')).rejects.toMatchObject({
+        code: 'coupon_invalid',
+        details: { reason: 'used_up' },
+      });
+    });
+    expect(result.current.error).toMatchObject({ code: 'coupon_invalid' });
+    expect(result.current.cart).toBe(cart);
   });
 
   it('a cart whose payment failed shows up open again on refresh', async () => {

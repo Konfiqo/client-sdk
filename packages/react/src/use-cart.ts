@@ -28,6 +28,13 @@ export interface UseCartResult extends CartSnapshot {
   setAddress(input: AddressInput): Promise<Cart>;
   /** Selects a shipping option. */
   setShippingOption(optionId: string): Promise<Cart>;
+  /**
+   * Enters a coupon code (one per cart). Rejects with `coupon_invalid`
+   * (`details.reason` `unknown` or `used_up`) and keeps the cart as it was.
+   */
+  applyCode(code: string): Promise<Cart>;
+  /** Removes the cart's coupon code. */
+  removeCode(): Promise<Cart>;
   /** The shipping options of the cart (`{ items: [] }` without a cart). */
   shippingOptions(options?: RequestOptions): Promise<ShippingOptionList>;
   /** Reads the cart again (a cart whose payment failed comes back `open`). */
@@ -75,6 +82,8 @@ export function useCart(): UseCartResult {
     setCustomer: store.setCustomer,
     setAddress: store.setAddress,
     setShippingOption: store.setShippingOption,
+    applyCode: store.applyCode,
+    removeCode: store.removeCode,
     shippingOptions: store.shippingOptions,
     refresh: store.refresh,
     reset: store.reset,

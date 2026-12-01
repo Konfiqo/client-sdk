@@ -1,4 +1,10 @@
 import { StorefrontError, errorFromResponse } from './errors';
+import {
+  normalizeAgreements,
+  normalizeCart,
+  normalizeOrder,
+  normalizeStore,
+} from './normalize';
 import type {
   AddLineInput,
   AddressInput,
@@ -234,6 +240,19 @@ export interface StorefrontClient {
       lineId: string,
       options?: RequestOptions,
     ): Promise<Cart>;
+    /**
+     * `PUT /v1/carts/:id/coupon`: enters a coupon code on the cart (one per
+     * cart: a second replaces the first) and answers the cart priced with
+     * it. Rejects `coupon_invalid` (422, `details.reason`: `unknown` or
+     * `used_up`); the cart keeps its previous code then.
+     */
+    applyCode(
+      cartId: string,
+      code: string,
+      options?: RequestOptions,
+    ): Promise<Cart>;
+    /** `DELETE /v1/carts/:id/coupon`: removes the cart's code. */
+    removeCode(cartId: string, options?: RequestOptions): Promise<Cart>;
     /** `PUT /v1/carts/:id/customer`: sets the buyer. */
     setCustomer(
       cartId: string,
@@ -589,12 +608,20 @@ export function createStorefrontClient(
     emptyOk = false,
   ) => request<T>(method, () => path, body, o, extra, { ...acct, emptyOk });
   const cart = (id: string) => `/v1/carts/${seg(id)}`;
+  const cartRequest = async (
+    method: Method,
+    path: () => string,
+    body: unknown,
+    o?: RequestOptions,
+  ): Promise<Cart> => normalizeCart(await request<Cart>(method, path, body, o));
+  const cartGet = (id: string, o?: RequestOptions) =>
+    cartRequest('GET', () => cart(id), undefined, o);
 
   return {
     getContent: (key, o) =>
       get<StoreContent>(() => `/v1/content/${seg(key)}`, o),
     store: {
-      get: (o) => get<Store>(() => '/v1/store', o),
+      get: async (o) => normalizeStore(await get<Store>(() => '/v1/store', o)),
     },
     blog: {
       list: (query = {}, o) =>
@@ -627,7 +654,7 @@ export function createStorefrontClient(
       get: (slug, o) => get<Product>(() => `/v1/products/${seg(slug)}`, o),
     },
     carts: {
-      create: (o) => request<Cart>('POST', () => '/v1/carts', undefined, o),
+      create: (o) => cartRequest('POST', () => '/v1/carts', undefined, o),
       recover: (token, o) =>
         request<{ cartId: string }>(
           'POST',
@@ -635,9 +662,9 @@ export function createStorefrontClient(
           { token },
           o,
         ),
-      get: (cartId, o) => get<Cart>(() => cart(cartId), o),
+      get: (cartId, o) => cartGet(cartId, o),
       addLine: (cartId, input, o) =>
-        request<Cart>(
+        cartRequest(
           'POST',
           () => `${cart(cartId)}/lines`,
           {
@@ -650,38 +677,44 @@ export function createStorefrontClient(
           o,
         ),
       updateLine: (cartId, lineId, input, o) =>
-        request<Cart>(
+        cartRequest(
           'PATCH',
           () => `${cart(cartId)}/lines/${seg(lineId)}`,
           { quantity: input.quantity },
           o,
         ),
       removeLine: (cartId, lineId, o) =>
-        request<Cart>(
+        cartRequest(
           'DELETE',
           () => `${cart(cartId)}/lines/${seg(lineId)}`,
           undefined,
           o,
         ),
+      applyCode: (cartId, code, o) =>
+        cartRequest('PUT', () => `${cart(cartId)}/coupon`, { code }, o),
+      removeCode: (cartId, o) =>
+        cartRequest('DELETE', () => `${cart(cartId)}/coupon`, undefined, o),
       setCustomer: (cartId, input, o) =>
-        request<Cart>('PUT', () => `${cart(cartId)}/customer`, input, o),
+        cartRequest('PUT', () => `${cart(cartId)}/customer`, input, o),
       setAddress: (cartId, input, o) =>
-        request<Cart>('PUT', () => `${cart(cartId)}/address`, input, o),
+        cartRequest('PUT', () => `${cart(cartId)}/address`, input, o),
       shippingOptions: (cartId, o) =>
         get<ShippingOptionList>(() => `${cart(cartId)}/shipping-options`, o),
       setShippingOption: (cartId, optionId, o) =>
-        request<Cart>(
+        cartRequest(
           'PUT',
           () => `${cart(cartId)}/shipping-option`,
           { id: optionId },
           o,
         ),
-      agreements: (cartId, o) =>
-        request<CartAgreements>(
-          'POST',
-          () => `${cart(cartId)}/agreements`,
-          undefined,
-          o,
+      agreements: async (cartId, o) =>
+        normalizeAgreements(
+          await request<CartAgreements>(
+            'POST',
+            () => `${cart(cartId)}/agreements`,
+            undefined,
+            o,
+          ),
         ),
       checkout: async (cartId, o) => {
         // A request without a valid hash cannot succeed: refuse it here.
@@ -714,10 +747,13 @@ export function createStorefrontClient(
       },
     },
     orders: {
-      get: (orderId, token, o) =>
-        get<Order>(
-          () => `/v1/orders/${seg(orderId)}?token=${encodeURIComponent(token)}`,
-          o,
+      get: async (orderId, token, o) =>
+        normalizeOrder(
+          await get<Order>(
+            () =>
+              `/v1/orders/${seg(orderId)}?token=${encodeURIComponent(token)}`,
+            o,
+          ),
         ),
       createReturn: (orderId, token, input, o) =>
         request<OrderReturn>(

@@ -19,6 +19,8 @@
   `appliedCampaigns`, `pendingCampaigns` and `codeReason`; its `lines` carry
   `discountMinor`.
 - New types `CouponReason`, `AppliedCampaign` and `PendingCampaign`.
+- The new `Cart`, `CartLine`, `Order` and `OrderLine` fields are required in
+  the types, so hand-built fixtures of these types need them.
 
 ## 0.9.0
 

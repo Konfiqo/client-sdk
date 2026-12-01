@@ -14,8 +14,9 @@
   discount. Absent on older APIs: read as 0 / `totalMinor` / null.
 - The `cart_changed` details gain `giftCardMinor`, `amountDueMinor` and
   `giftCardReason` (`GiftCardReason | null`: why the card no longer pays).
-- The `CartAgreements` `quote` gains `giftCardMinor`, `amountDueMinor` and
-  `giftCardLast4`.
+- The `CartAgreements` `quote` gains `giftCardMinor`, `amountDueMinor`,
+  `giftCardLast4` and `giftCardReason` (`GiftCardReason | null`: why the
+  cart's card pays nothing now; absent: null).
 - `Store` gains `hasGiftCards`: offer the gift card field only when true.
   Absent on older APIs: read as `false`.
 - New type `GiftCardReason`.

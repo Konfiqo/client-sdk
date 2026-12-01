@@ -717,6 +717,7 @@ describe('coupon codes and campaign discounts', () => {
       giftCardMinor: 0,
       amountDueMinor: 2300,
       giftCardLast4: null,
+      giftCardReason: null,
     });
   });
 
@@ -743,6 +744,7 @@ describe('coupon codes and campaign discounts', () => {
       giftCardMinor: 0,
       amountDueMinor: 2500,
       giftCardLast4: null,
+      giftCardReason: null,
     });
     const old = setup(() =>
       json(200, {
@@ -998,6 +1000,7 @@ describe('gift cards', () => {
           giftCardMinor: 1000,
           amountDueMinor: 1500,
           giftCardLast4: 'K7M2',
+          giftCardReason: null,
         },
       }),
     );
@@ -1005,6 +1008,36 @@ describe('gift cards', () => {
     expect(q.giftCardMinor).toBe(1000);
     expect(q.amountDueMinor).toBe(1500);
     expect(q.giftCardLast4).toBe('K7M2');
+    expect(q.giftCardReason).toBeNull();
+
+    const emptied = setup(() =>
+      json(200, {
+        orderNumber: 'A1',
+        documents: [],
+        agreementsHash: 'a'.repeat(64),
+        quote: {
+          totalMinor: 2500,
+          giftCardMinor: 0,
+          amountDueMinor: 2500,
+          giftCardLast4: 'K7M2',
+          giftCardReason: 'empty',
+        },
+      }),
+    );
+    expect(
+      (await emptied.client.carts.agreements('c1')).quote!.giftCardReason,
+    ).toBe('empty');
+    const odd = setup(() =>
+      json(200, {
+        orderNumber: 'A1',
+        documents: [],
+        agreementsHash: 'a'.repeat(64),
+        quote: { totalMinor: 2500, giftCardReason: 'stolen' },
+      }),
+    );
+    expect(
+      (await odd.client.carts.agreements('c1')).quote!.giftCardReason,
+    ).toBeNull();
 
     const old = setup(() =>
       json(200, {
@@ -1018,6 +1051,7 @@ describe('gift cards', () => {
     expect(o.giftCardMinor).toBe(0);
     expect(o.amountDueMinor).toBe(2500);
     expect(o.giftCardLast4).toBeNull();
+    expect(o.giftCardReason).toBeNull();
   });
 
   it('a buyer order carries the gift card share, defaulting when absent', async () => {

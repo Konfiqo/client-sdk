@@ -188,6 +188,11 @@ export interface AgreementsQuote {
   amountDueMinor: number;
   /** Last four characters of the cart's gift card code, or null. */
   giftCardLast4: string | null;
+  /**
+   * Why the cart's gift card pays nothing now (as in `cart_changed`), or
+   * null when it pays or there is none. Absent on older APIs: null.
+   */
+  giftCardReason: GiftCardReason | null;
 }
 
 /** The ad pixels a store configured (ids are validated by the API). */

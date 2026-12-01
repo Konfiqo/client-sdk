@@ -163,6 +163,7 @@ export function normalizeAgreements(a: CartAgreements): CartAgreements {
         pendingCampaigns: normalizePending(q.pendingCampaigns),
         codeReason: normalizeReason(q.codeReason),
         ...normalizeGiftCard(q, num(q.totalMinor)),
+        giftCardReason: normalizeGiftCardReason(q.giftCardReason),
       }
     : null;
   return { ...a, quote };

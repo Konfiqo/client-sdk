@@ -78,6 +78,8 @@ export function makeCart(id: string, patch: Partial<Cart> = {}): Cart {
     shippingMinor: 0,
     totalMinor: 0,
     discountMinor: 0,
+    taxMinor: 0,
+    pricesIncludeTax: true,
     shippingDiscountMinor: 0,
     appliedCampaigns: [],
     pendingCampaigns: [],

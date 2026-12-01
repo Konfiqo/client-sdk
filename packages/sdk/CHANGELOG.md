@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.11.0
+
+- `CustomerInput` gains `invoice` (`InvoiceInput`: `{ kind: 'person' }` or
+  `{ kind: 'company', title, taxNumber, taxOffice }`). Omitted means a person
+  invoice. `identityNumber` is required (and checksum-validated) for a person
+  invoice only; leave it out for a company invoice.
+- `CartCustomer` gains `invoice` (`CartInvoice`): a company shows
+  `taxNumberLast4`, never the full VKN. Absent on older APIs: read as
+  `{ kind: 'person' }`.
+- `Cart` gains `taxMinor` and `pricesIncludeTax`; `CartLine` gains `taxMinor`.
+  On net prices (`pricesIncludeTax: false`) KDV is added on top and
+  `totalMinor` includes it. Absent on older APIs: read as 0 / `true`.
+- `Order` gains `taxMinor` and `pricesIncludeTax`; `AgreementsQuote` and the
+  `cart_changed` details gain them too. Same defaults.
+- New 400 `invalid_request` paths: `invoice.taxNumber`, `invoice.title`,
+  `invoice.taxOffice` (and `identityNumber` for a failed checksum).
+  `CheckoutMissing` gains `'invoice.taxNumber'`.
+
 ## 0.10.0
 
 - New `carts.applyCode(cartId, code, options?)` (`PUT /v1/carts/:id/coupon`)

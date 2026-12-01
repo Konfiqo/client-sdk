@@ -13,6 +13,8 @@ const order = (patch: Partial<Order> = {}): Order => ({
   subtotalMinor: 1000,
   shippingMinor: 0,
   discountMinor: 0,
+  taxMinor: 0,
+  pricesIncludeTax: true,
   shippingDiscountMinor: 0,
   appliedCampaigns: [],
   totalMinor: 1000,

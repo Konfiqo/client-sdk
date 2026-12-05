@@ -28,6 +28,7 @@ const REASONS: ReadonlySet<string> = new Set<CouponReason>([
   'not_started',
   'min_subtotal',
   'first_order_only',
+  'min_quantity',
   'used_up',
   'not_combinable_better',
   'unknown',

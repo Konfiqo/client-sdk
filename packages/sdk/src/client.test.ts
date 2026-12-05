@@ -756,6 +756,20 @@ describe('coupon codes and campaign discounts', () => {
     expect((await old.client.carts.agreements('c1')).quote).toBeNull();
   });
 
+  it('reads min_quantity as a known coupon reason', async () => {
+    const { client } = setup(() =>
+      json(200, {
+        orderNumber: 'A1',
+        documents: [],
+        agreementsHash: 'a'.repeat(64),
+        quote: { totalMinor: 2500, codeReason: 'min_quantity' },
+      }),
+    );
+    expect((await client.carts.agreements('c1')).quote?.codeReason).toBe(
+      'min_quantity',
+    );
+  });
+
   it('store.hasCodeCampaigns is read as sent, and true on older APIs', async () => {
     for (const [sent, read] of [
       [false, false],

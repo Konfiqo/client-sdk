@@ -345,7 +345,7 @@ try {
 A known code whose conditions do not hold now (a minimum subtotal, a date)
 is kept on the cart with `codeReason` set and no discount; it applies once
 they hold. `codeReason` is `expired`, `not_started`, `min_subtotal`,
-`first_order_only`, `used_up`, `not_combinable_better` or `unknown`. A code
+`min_quantity`, `first_order_only`, `used_up`, `not_combinable_better` or `unknown`. A code
 found no longer usable at checkout (another order used it, it was switched
 off) stays on the cart with `codeReason` `used_up` or `unknown` until the
 buyer applies a code again.

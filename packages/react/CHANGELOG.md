@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.1
+
+- No changes. Released together with `@konfiqo/storefront-sdk` 0.12.1, which the
+  publish workflow requires to share one version.
+
 ## 0.12.0
 
 - Requires `@konfiqo/storefront-sdk` `^0.12.0` (gift cards).

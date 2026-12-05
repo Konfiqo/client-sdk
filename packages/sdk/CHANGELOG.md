@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.1
+
+- `CouponReason` gains `min_quantity`: an entered code's quantity campaign has
+  fewer eligible units in the cart than its group size.
+
 ## 0.12.0
 
 - New `carts.applyGiftCard(cartId, code, options?)`

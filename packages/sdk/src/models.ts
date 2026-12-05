@@ -432,6 +432,7 @@ export type GiftCardReason = 'unknown' | 'expired' | 'empty' | 'inactive';
  * - `expired` / `not_started`: outside the campaign's dates;
  * - `min_subtotal`: the goods subtotal is below the campaign's minimum;
  * - `first_order_only`: the campaign is for a buyer's first order;
+ * - `min_quantity`: too few eligible units for a quantity campaign;
  * - `not_combinable_better`: a better campaign that cannot combine applies.
  */
 export type CouponReason =
@@ -439,6 +440,7 @@ export type CouponReason =
   | 'not_started'
   | 'min_subtotal'
   | 'first_order_only'
+  | 'min_quantity'
   | 'used_up'
   | 'not_combinable_better'
   | 'unknown';

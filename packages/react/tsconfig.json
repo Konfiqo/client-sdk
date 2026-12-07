@@ -3,7 +3,10 @@
   "compilerOptions": {
     "lib": ["ES2022", "DOM"],
     "jsx": "react-jsx",
-    "paths": { "@konfiqo/storefront-sdk": ["../sdk/src/index.ts"] }
+    "paths": {
+      "@konfiqo/storefront-sdk": ["../sdk/src/index.ts"],
+      "@konfiqo/client/commerce": ["../client/src/commerce/index.ts"]
+    }
   },
   "include": ["src", "tsup.config.ts", "vitest.config.ts"]
 }

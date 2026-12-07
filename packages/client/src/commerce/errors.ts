@@ -1,3 +1,4 @@
+import { KonfiqoError } from '../errors';
 import type {
   AppliedCampaign,
   CartLine,
@@ -296,7 +297,7 @@ const ERROR_BRAND = Symbol.for('@konfiqo/storefront-sdk/error');
  */
 export class StorefrontError<
   C extends StorefrontErrorCode = StorefrontErrorCode,
-> extends Error {
+> extends KonfiqoError {
   /** The API `error` code, or one of the SDK's own codes. */
   readonly code: C;
   /** HTTP status; `0` when no response arrived (`network_error`, `timeout`). */

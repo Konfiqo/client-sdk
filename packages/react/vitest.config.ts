@@ -7,6 +7,9 @@ export default defineConfig({
       '@konfiqo/storefront-sdk': fileURLToPath(
         new URL('../sdk/src/index.ts', import.meta.url),
       ),
+      '@konfiqo/client/commerce': fileURLToPath(
+        new URL('../client/src/commerce/index.ts', import.meta.url),
+      ),
     },
   },
   test: {

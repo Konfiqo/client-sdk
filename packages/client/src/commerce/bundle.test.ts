@@ -26,7 +26,7 @@ describe('bundles', () => {
   it('runs as a browser bundle (no Node builtins), with the trusted key refused', async () => {
     const code = await bundle('browser');
     expect(code).not.toMatch(/\brequire\(/);
-    const dom = new JSDOM('<!doctype html><div id="pay"></div>', {
+    const dom = new JSDOM('<!doctype html>', {
       runScripts: 'dangerously',
     });
     const script = dom.window.document.createElement('script');
@@ -48,12 +48,6 @@ describe('bundles', () => {
         buyerIp: '1.2.3.4',
       }),
     ).toThrow(/server-only/);
-    const el = dom.window.document.getElementById(
-      'pay',
-    ) as unknown as HTMLElement;
-    expect(
-      sdk.mountPayment(el, { presentation: 'closed', page: 'paid' }).kind,
-    ).toBe('closed');
   });
 
   it('runs as a Node bundle without window, with the trusted key allowed', async () => {

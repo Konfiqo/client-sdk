@@ -1,3 +1,10 @@
+import {
+  DEFAULT_TIMEOUT_MS,
+  createTransport,
+  isBrowserLike,
+  type TransportErrors,
+  type TransportMethod,
+} from '../transport';
 import { StorefrontError, errorFromResponse } from './errors';
 import {
   normalizeAgreements,
@@ -32,8 +39,7 @@ import type {
   UpdateLineInput,
 } from './models';
 
-/** Default request timeout, milliseconds. */
-export const DEFAULT_TIMEOUT_MS = 15_000;
+export { DEFAULT_TIMEOUT_MS };
 
 /** Header carrying the publishable key on every request. */
 export const PUBLISHABLE_KEY_HEADER = 'x-konfiqo-publishable-key';
@@ -425,7 +431,7 @@ export interface StorefrontClient {
   };
 }
 
-type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+type Method = TransportMethod;
 
 /**
  * One encoded path segment. `encodeURIComponent` leaves `.` and `..` as
@@ -439,16 +445,6 @@ function seg(v: string): string {
     );
   }
   return encodeURIComponent(v);
-}
-
-/** Whether this host looks like a browser or a web worker. */
-function isBrowserLike(): boolean {
-  const g = globalThis as { importScripts?: unknown };
-  return (
-    typeof window !== 'undefined' ||
-    typeof document !== 'undefined' ||
-    (typeof self !== 'undefined' && typeof g.importScripts === 'function')
-  );
 }
 
 /**
@@ -528,88 +524,17 @@ export function createStorefrontClient(
     baseHeaders[BUYER_USER_AGENT_HEADER] = buyerUserAgent;
   }
 
-  async function request<T>(
-    method: Method,
-    path: () => string,
-    body?: unknown,
-    callOptions?: RequestOptions,
-    extraHeaders: Record<string, string> = {},
-    flags: { credentials?: boolean; emptyOk?: boolean } = {},
-  ): Promise<T> {
-    const url = `${baseUrl}${path()}`;
-    const callerSignal = callOptions?.signal;
-    if (callerSignal?.aborted) throw abortError(callerSignal);
-    // Resolved per call (not at construction) so a polyfilled global works.
-    // Called detached: a browser `fetch` must not be invoked on another `this`.
-    const doFetch = options.fetch ?? globalThis.fetch;
-    const headers: Record<string, string> = {
-      ...baseHeaders,
-      ...extraHeaders,
-    };
-    if (callOptions?.cookie) headers.cookie = callOptions.cookie;
-    const init: RequestInit = { method, headers };
-    if (flags.credentials) init.credentials = 'include';
-    if (body !== undefined) {
-      headers['content-type'] = 'application/json';
-      init.body = JSON.stringify(body);
-    }
-    const controller = new AbortController();
-    init.signal = controller.signal;
-    let timedOut = false;
-    // Raced as well as aborted: a custom `fetch` that ignores the signal
-    // still cannot hold the caller past the timeout.
-    let onTimeout: (e: StorefrontError) => void = () => {};
-    const deadline = new Promise<never>((_, reject) => {
-      onTimeout = reject;
-    });
-    deadline.catch(() => {});
-    const timer = setTimeout(() => {
-      timedOut = true;
-      onTimeout(transportError(undefined, true, timeoutMs));
-      controller.abort();
-    }, timeoutMs);
-    const onCallerAbort = () => {
-      onTimeout(abortError(callerSignal!));
-      controller.abort();
-    };
-    callerSignal?.addEventListener('abort', onCallerAbort, { once: true });
-
-    try {
-      let res: Response;
-      let text: string;
-      try {
-        res = await Promise.race([doFetch(url, init), deadline]);
-        text = await Promise.race([res.text(), deadline]);
-      } catch (e) {
-        if (e instanceof StorefrontError) throw e;
-        throw transportError(e, timedOut, timeoutMs);
-      }
-      let parsed: unknown;
-      let isJson = false;
-      if (text !== '') {
-        try {
-          parsed = JSON.parse(text);
-          isJson = true;
-        } catch {
-          parsed = undefined;
-        }
-      }
-      if (!res.ok) throw errorFromResponse(res.status, parsed, res.headers);
-      if (!isJson && flags.emptyOk && text === '') return undefined as T;
-      if (!isJson) {
-        throw new StorefrontError(
-          'invalid_response',
-          res.status,
-          'Storefront API answered a non-JSON body',
-          undefined,
-        );
-      }
-      return parsed as T;
-    } finally {
-      clearTimeout(timer);
-      callerSignal?.removeEventListener('abort', onCallerAbort);
-    }
-  }
+  const { request } = createTransport({
+    baseUrl,
+    // Read per call, as before the transport split: a `fetch` set on the
+    // options object later is still used.
+    get fetch() {
+      return options.fetch;
+    },
+    timeoutMs,
+    headers: baseHeaders,
+    errors: storefrontErrors,
+  });
 
   const get = <T>(path: () => string, options?: RequestOptions) =>
     request<T>('GET', path, undefined, options);
@@ -847,6 +772,21 @@ export function createStorefrontClient(
     },
   };
 }
+
+/** The Storefront API's errors for the transport. */
+const storefrontErrors: TransportErrors = {
+  aborted: (signal) => abortError(signal),
+  transport: (cause, timedOut, timeoutMs) =>
+    transportError(cause, timedOut, timeoutMs),
+  response: (status, body, headers) => errorFromResponse(status, body, headers),
+  invalidResponse: (status) =>
+    new StorefrontError(
+      'invalid_response',
+      status,
+      'Storefront API answered a non-JSON body',
+      undefined,
+    ),
+};
 
 /** The caller aborted the request (`options.signal`). */
 function abortError(signal: AbortSignal): StorefrontError {

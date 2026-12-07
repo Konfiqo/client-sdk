@@ -55,6 +55,7 @@
     "test": "vitest run"
   },
   "devDependencies": {
+    "@konfiqo/client": "0.13.0",
     "@types/jsdom": "^21.1.7",
     "esbuild": "^0.27.7",
     "jsdom": "^26.1.0"

@@ -171,3 +171,25 @@ describe('cookieCartStorage', () => {
     expect(loadCartId(s, 'a')).toBe('c1');
   });
 });
+
+describe('shared cart identity (unchanged since 0.12.1)', () => {
+  // The hosted checkout and a store's own frontend share the cart through
+  // this key and cookie name: both must stay byte-identical.
+  it('keys a store cart exactly as 0.12.1 did', () => {
+    expect(cartIdKey('acme-store')).toBe('storefront:cart:acme-store');
+  });
+
+  it('writes the __Host-konfiqo_cart cookie', () => {
+    const writes: string[] = [];
+    const s = cookieCartStorage({
+      get cookie() {
+        return '';
+      },
+      set cookie(v: string) {
+        writes.push(v);
+      },
+    });
+    expect(saveCartId(s, 'acme-store', 'cart-1')).toBe(true);
+    expect(writes[0]!.split('=')[0]).toBe('__Host-konfiqo_cart');
+  });
+});

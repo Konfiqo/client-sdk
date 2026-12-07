@@ -5,7 +5,7 @@ import type {
   EmbeddedCheckoutResult,
   RedirectCheckoutResult,
   ClosedCheckoutResult,
-} from './models';
+} from '@konfiqo/client/commerce';
 
 /**
  * What {@link mountPayment} renders: a checkout result, or just its

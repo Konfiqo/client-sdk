@@ -11,7 +11,7 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint . && prettier --check .",
     "test": "npm run test --workspaces --if-present",
-    "build": "npm run build -w packages/sdk && npm run build -w packages/react",
+    "build": "npm run build -w packages/client && npm run build -w packages/sdk && npm run build -w packages/react",
     "format": "prettier --write ."
   },
   "devDependencies": {

@@ -4,6 +4,7 @@ import {
   errorFromResponse,
   isStorefrontError,
 } from './errors';
+import { KonfiqoError } from '../index';
 
 const BRAND = Symbol.for('@konfiqo/storefront-sdk/error');
 
@@ -97,5 +98,14 @@ describe('order return errors', () => {
       headers,
     );
     expect(e.details).toEqual({ reason: 'brand_new' });
+  });
+});
+
+describe('base error', () => {
+  it('makes StorefrontError a KonfiqoError (and still an Error)', () => {
+    const e = new StorefrontError('timeout', 0, 'slow', { timeoutMs: 1 });
+    expect(e instanceof KonfiqoError).toBe(true);
+    expect(e instanceof Error).toBe(true);
+    expect(e.name).toBe('StorefrontError');
   });
 });

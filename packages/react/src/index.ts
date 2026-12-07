@@ -15,6 +15,12 @@ export type {
   CheckoutSnapshot,
   StorefrontHookError,
 } from './cart-store';
+export { SESSION_RETRY_MS, SessionProvider, useSession } from './use-session';
+export type {
+  SessionAdapter,
+  SessionProviderProps,
+  UseSessionResult,
+} from './use-session';
 export { useAccount } from './use-account';
 export type { UseAccountResult } from './use-account';
 export { useCheckout, useCheckoutAttempts } from './use-checkout';

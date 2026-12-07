@@ -1,7 +1,7 @@
 // Post-build smoke test: loads every entry of the built package through its
 // own `exports` map — ESM `import` and CJS `require` — in plain Node (no
-// `window`), exercises the commerce client, and checks that no entry is
-// marked as client code.
+// `window`), exercises the commerce client and an identity sign-in, and
+// checks that no entry is marked as client code.
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -13,13 +13,19 @@ const pkg = JSON.parse(
   readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
 );
 
-for (const [name, root, commerce] of [
+for (const [name, root, commerce, identity] of [
   [
     'esm',
     await import('@konfiqo/client'),
     await import('@konfiqo/client/commerce'),
+    await import('@konfiqo/client/identity'),
   ],
-  ['cjs', require('@konfiqo/client'), require('@konfiqo/client/commerce')],
+  [
+    'cjs',
+    require('@konfiqo/client'),
+    require('@konfiqo/client/commerce'),
+    require('@konfiqo/client/identity'),
+  ],
 ]) {
   assert.equal(root.SDK_VERSION, pkg.version, `${name}: SDK_VERSION`);
   assert.equal(typeof root.createTransport, 'function', `${name}: transport`);
@@ -86,6 +92,51 @@ for (const [name, root, commerce] of [
     },
   );
   assert.equal(commerce.formatMoney(14990, 'TRY', 'tr-TR'), '₺149,90');
+
+  // Identity: one class across entries, and an api sign-in in plain Node
+  // (WebCrypto DPoP key, proof on the code check, tokens stored).
+  assert.equal(
+    identity.IdentityError,
+    root.IdentityError,
+    `${name}: one class`,
+  );
+  const store = root.memoryTokenStore();
+  const seen = [];
+  const session = root.createSession({
+    issuer: 'https://id.acme.example',
+    clientId: 'app',
+    tokenStore: store,
+    dpop: await root.webCryptoDpopSigner(),
+    fetch: async (url, init) => {
+      seen.push({ url: String(url), headers: init.headers });
+      return String(url).endsWith('/login/api')
+        ? new Response(
+            JSON.stringify({ id: 'f1', expires_at: 'x', methods: ['code'] }),
+          )
+        : new Response(
+            JSON.stringify({
+              registered: false,
+              access_token: 'at',
+              refresh_token: 'rt',
+              token_type: 'DPoP',
+              expires_in: 900,
+            }),
+          );
+    },
+  });
+  const ids = identity.createIdentityClient({
+    issuer: 'https://id.acme.example',
+    clientId: 'app',
+    session,
+  });
+  const flow = await ids.startLogin();
+  assert.deepEqual(await ids.verifyCode(flow, '123456'), { registered: false });
+  assert.match(
+    seen[1].headers.dpop,
+    /^[\w-]+\.[\w-]+\.[\w-]+$/,
+    `${name}: dpop`,
+  );
+  assert.equal((await store.get()).refreshToken, 'rt', `${name}: tokens`);
 }
 
 // Server-safe: no entry or chunk starts with a 'use client' directive (or
@@ -99,6 +150,8 @@ for (const entry of [
   'index.cjs',
   'commerce/index.js',
   'commerce/index.cjs',
+  'identity/index.js',
+  'identity/index.cjs',
 ]) {
   assert.ok(files.includes(entry), `missing dist/${entry}`);
 }

@@ -1765,59 +1765,6 @@ describe('account and cart recovery', () => {
       ([, init]) => init.credentials,
     );
 
-  it('requestCode: POST /v1/account/code with the email, resolves without a body', async () => {
-    const { client, calls, fetchMock } = setup(
-      () => new Response(null, { status: 202 }),
-    );
-    await expect(client.account.requestCode('a@b.co')).resolves.toBeUndefined();
-    expect(calls[0]).toMatchObject({
-      url: `${BASE}/v1/account/code`,
-      method: 'POST',
-      body: JSON.stringify({ email: 'a@b.co' }),
-    });
-    expect(calls[0]?.headers['x-konfiqo-publishable-key']).toBe(PK);
-    expect(credentialsOf(fetchMock)).toEqual(['include']);
-  });
-
-  it('requestCode: sends the challenge token header', async () => {
-    const { client, calls } = setup(() => new Response(null, { status: 202 }));
-    await client.account.requestCode('a@b.co', { turnstileToken: 'tok' });
-    expect(calls[0]?.headers['x-konfiqo-turnstile-token']).toBe('tok');
-  });
-
-  it('signIn: POST /v1/account/session, include credentials', async () => {
-    const { client, calls, fetchMock } = setup(() =>
-      json(200, { customer: { email: 'a@b.co' } }),
-    );
-    const out = await client.account.signIn('a@b.co', '123456');
-    expect(out).toEqual({ customer: { email: 'a@b.co' } });
-    expect(calls[0]).toMatchObject({
-      url: `${BASE}/v1/account/session`,
-      method: 'POST',
-      body: JSON.stringify({ email: 'a@b.co', code: '123456' }),
-    });
-    expect(credentialsOf(fetchMock)).toEqual(['include']);
-  });
-
-  it('signIn: a wrong code is a StorefrontError invalid_code', async () => {
-    const { client } = setup(() => json(401, { error: 'invalid_code' }));
-    const e = await rejection(client.account.signIn('a@b.co', '000000'));
-    expect(e.code).toBe('invalid_code');
-    expect(e.status).toBe(401);
-  });
-
-  it('signOut: DELETE /v1/account/session answering 204', async () => {
-    const { client, calls, fetchMock } = setup(
-      () => new Response(null, { status: 204 }),
-    );
-    await expect(client.account.signOut()).resolves.toBeUndefined();
-    expect(calls[0]).toMatchObject({
-      url: `${BASE}/v1/account/session`,
-      method: 'DELETE',
-    });
-    expect(credentialsOf(fetchMock)).toEqual(['include']);
-  });
-
   it('get: GET /v1/account, with ?page= when asked', async () => {
     const { client, calls, fetchMock } = setup(() =>
       json(200, { email: 'a@b.co', orders: [] }),
@@ -1828,7 +1775,9 @@ describe('account and cart recovery', () => {
       ['GET', `${BASE}/v1/account`],
       ['GET', `${BASE}/v1/account?page=2`],
     ]);
-    expect(credentialsOf(fetchMock)).toEqual(['include', 'include']);
+    // Same-origin sends the cookie by itself; `include` would make a
+    // cross-origin call an opaque CORS failure (no Allow-Credentials).
+    expect(credentialsOf(fetchMock)).toEqual([undefined, undefined]);
   });
 
   it('get: 401 not_signed_in is a StorefrontError', async () => {
@@ -1899,19 +1848,10 @@ describe('account and cart recovery', () => {
     );
   });
 
-  it('requestCode: 429 too_many_code_requests', async () => {
-    const { client } = setup(() =>
-      json(429, { error: 'too_many_code_requests' }),
-    );
-    expect((await rejection(client.account.requestCode('a@b.co'))).code).toBe(
-      'too_many_code_requests',
-    );
-  });
-
   it('forwards a cookie option as the cookie header (server side)', async () => {
     const { client, calls } = setup(() => json(200, { email: 'a@b.co' }));
-    await client.account.get(undefined, { cookie: 'konfiqo_session=abc' });
-    expect(calls[0]?.headers.cookie).toBe('konfiqo_session=abc');
+    await client.account.get(undefined, { cookie: '__Host-sid=abc' });
+    expect(calls[0]?.headers.cookie).toBe('__Host-sid=abc');
   });
 
   it('sends no cookie header without the option', async () => {

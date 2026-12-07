@@ -1,7 +1,8 @@
 // Export parity with the last releases of the old packages. Every name
 // (value or type) that @konfiqo/storefront-sdk or @konfiqo/storefront-react
 // 0.12.1 exported must still be importable, from the entry map.json assigns
-// it to, and from no other entry. Reads the built declarations, so run it
+// it to, and from no other entry, unless it is an intentional removal
+// (REMOVED, REMOVED_MEMBERS) listed in the CHANGELOG. Reads the built declarations, so run it
 // after `npm run build` (root script `test:parity`). No network: the
 // baseline is checked in (regenerate with scripts/parity-baseline.mjs).
 import { existsSync, readFileSync } from 'node:fs';
@@ -31,20 +32,45 @@ const ALSO_EXPORTED_BY: Readonly<Record<string, readonly Entry[]>> = {
   DEFAULT_TIMEOUT_MS: ['@konfiqo/client'],
 };
 
+/**
+ * Baseline names removed on purpose, with the release that removed them.
+ * They have no map.json entry and must be exported by no entry.
+ */
+const REMOVED: Readonly<Record<string, string>> = {
+  // 0.14.0: commerce email-code sign-in replaced by the identity service.
+  AccountSession: '0.14.0',
+  RequestCodeOptions: '0.14.0',
+};
+
+/**
+ * Members of `StorefrontClient` removed on purpose (path from the type,
+ * release). Checked absent from the built declarations.
+ */
+const REMOVED_MEMBERS: readonly (readonly [string[], string])[] = [
+  [['account', 'requestCode'], '0.14.0'],
+  [['account', 'signIn'], '0.14.0'],
+  [['account', 'signOut'], '0.14.0'],
+];
+
 const read = (path: string): unknown =>
   JSON.parse(readFileSync(`${ROOT}/test/parity/${path}`, 'utf8'));
 const baseline = read('baseline-0.12.1.json') as Record<string, string[]>;
 const map = read('map.json') as Record<string, Record<string, Entry>>;
 
-/** Exported names of each entry's declaration file with extension `ext`. */
-function exportsOfEntries(ext: '.d.ts' | '.d.cts'): Record<Entry, Set<string>> {
+/** The program and checker over every entry's declaration file. */
+function programOf(ext: '.d.ts' | '.d.cts') {
   const files = Object.values(ENTRIES).map((base) => `${ROOT}/${base}${ext}`);
   for (const file of files) {
     if (!existsSync(file))
       throw new Error(`${file} missing: run npm run build`);
   }
   const program = ts.createProgram(files, { noEmit: true, skipLibCheck: true });
-  const checker = program.getTypeChecker();
+  return { program, checker: program.getTypeChecker() };
+}
+
+/** Exported names of each entry's declaration file with extension `ext`. */
+function exportsOfEntries(ext: '.d.ts' | '.d.cts'): Record<Entry, Set<string>> {
+  const { program, checker } = programOf(ext);
   const result = {} as Record<Entry, Set<string>>;
   for (const [entry, base] of Object.entries(ENTRIES) as [Entry, string][]) {
     const file = program.getSourceFile(`${ROOT}/${base}${ext}`);
@@ -78,9 +104,11 @@ describe('export parity with 0.12.1', () => {
 
   it('maps every baseline name, and only baseline names, to a new entry', () => {
     for (const [pkg, names] of Object.entries(baseline)) {
-      const missing = names.filter((n) => !(n in map[pkg]));
+      const missing = names.filter((n) => !(n in map[pkg]) && !(n in REMOVED));
       expect(missing, `${pkg} names without a map entry`).toEqual([]);
-      const extra = Object.keys(map[pkg]).filter((n) => !names.includes(n));
+      const extra = Object.keys(map[pkg]).filter(
+        (n) => !names.includes(n) || n in REMOVED,
+      );
       expect(extra, `${pkg} map entries not in the baseline`).toEqual([]);
       const unknown = Object.entries(map[pkg]).filter(
         ([, entry]) => !(entry in ENTRIES),
@@ -102,10 +130,63 @@ describe('export parity with 0.12.1', () => {
         }
       });
 
+      it('exports no intentionally removed name from any entry', () => {
+        const removed = Object.keys(REMOVED);
+        const all = Object.values(baseline).flat();
+        expect(removed.filter((n) => !all.includes(n))).toEqual([]);
+        const strays = (Object.keys(ENTRIES) as Entry[]).flatMap((entry) =>
+          removed
+            .filter((n) => exported[entry].has(n))
+            .map((n) => `${n} (${entry})`),
+        );
+        expect(strays).toEqual([]);
+      });
+
+      it('has none of the intentionally removed StorefrontClient members', () => {
+        const { program, checker } = programOf(ext);
+        const file = program.getSourceFile(
+          `${ROOT}/${ENTRIES['@konfiqo/client/commerce']}${ext}`,
+        );
+        const mod = file && checker.getSymbolAtLocation(file);
+        const client = mod
+          ? checker
+              .getExportsOfModule(mod)
+              .find((s) => s.getName() === 'StorefrontClient')
+          : undefined;
+        if (!client) throw new Error('StorefrontClient not exported');
+        const resolved =
+          client.flags & ts.SymbolFlags.Alias
+            ? checker.getAliasedSymbol(client)
+            : client;
+        const present: string[] = [];
+        for (const [path] of REMOVED_MEMBERS) {
+          let type: ts.Type | undefined =
+            checker.getDeclaredTypeOfSymbol(resolved);
+          for (const [i, part] of path.entries()) {
+            const prop: ts.Symbol | undefined = type?.getProperty(part);
+            if (!prop) break;
+            if (i === path.length - 1) present.push(path.join('.'));
+            type = checker.getTypeOfSymbol(prop);
+          }
+        }
+        expect(present).toEqual([]);
+        // The parent of each removed member still exists (a typo would
+        // pass the check above).
+        const account = checker
+          .getDeclaredTypeOfSymbol(resolved)
+          .getProperty('account');
+        expect(account, 'StorefrontClient.account').toBeDefined();
+        expect(
+          checker.getTypeOfSymbol(account!).getProperty('get'),
+          'account.get',
+        ).toBeDefined();
+      });
+
       it('exports no baseline name from an entry it is not mapped to', () => {
         const strays: string[] = [];
         for (const names of Object.values(baseline)) {
           for (const name of names) {
+            if (name in REMOVED) continue;
             const allowed = mappedEntries(name);
             for (const entry of Object.keys(ENTRIES) as Entry[]) {
               if (exported[entry].has(name) && !allowed.has(entry)) {

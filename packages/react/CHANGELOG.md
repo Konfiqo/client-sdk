@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.14.0
+
+- Peer dependency `@konfiqo/client` `0.14.0`. **Breaking** through it: the
+  commerce email-code sign-in (`account.requestCode`, `signIn`, `signOut`)
+  is removed; buyers sign in at the identity service.
+- New `SessionProvider` (takes a `SessionAdapter`: `whoami()` and
+  `signOut()`) and `useSession()`, which answers `status`, `cid`, `error`,
+  `signOut` and `refresh`. In a browser, build the adapter with
+  `browserSessionAdapter` of `@konfiqo/web/react`. A failed first
+  `whoami` stays `loading` (with `error`) and is retried once after 2 s.
+- `useAccount()` under a `SessionProvider` follows the session: `loading`
+  while it is, `signedOut` without a read when signed out, and a fresh read
+  when the signed-in buyer changes. Without a `SessionProvider` it behaves
+  as before (a 401 is `signedOut`).
+- `StorefrontProvider`'s `config` passes `session` to the client.
+
 ## 0.13.0
 
 First release as `@konfiqo/react`, which replaces the hooks of

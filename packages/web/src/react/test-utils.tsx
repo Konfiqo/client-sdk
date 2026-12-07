@@ -52,9 +52,6 @@ export function mockClient(): MockClient {
     },
     orders: { get: fail(), createReturn: fail(), cancelReturn: fail() },
     account: {
-      requestCode: fail(),
-      signIn: fail(),
-      signOut: fail(),
       get: fail(),
       updateProfile: fail(),
       saveAddresses: fail(),

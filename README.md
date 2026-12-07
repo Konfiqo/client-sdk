@@ -3,11 +3,11 @@
 Client packages for building on the Konfiqo APIs, starting with
 storefronts on Konfiqo commerce.
 
-| Package           | npm               | Entries                        | What it is                                                                                                      |
-| ----------------- | ----------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| `packages/client` | `@konfiqo/client` | `@konfiqo/client`, `/commerce` | Platform-neutral typed clients (browser, Node ≥ 20, workers, server components, React Native). No dependencies. |
-| `packages/react`  | `@konfiqo/react`  | `@konfiqo/react`               | Provider and hooks for React, on `@konfiqo/client`. No browser-only code.                                       |
-| `packages/web`    | `@konfiqo/web`    | `@konfiqo/web`, `/react`       | Browser parts: payment, the Turnstile checkout challenge, and React components (content, consent, pixels).      |
+| Package           | npm               | Entries                                     | What it is                                                                                                      |
+| ----------------- | ----------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `packages/client` | `@konfiqo/client` | `@konfiqo/client`, `/commerce`, `/identity` | Platform-neutral typed clients (browser, Node ≥ 20, workers, server components, React Native). No dependencies. |
+| `packages/react`  | `@konfiqo/react`  | `@konfiqo/react`                            | Provider and hooks for React, on `@konfiqo/client`. No browser-only code.                                       |
+| `packages/web`    | `@konfiqo/web`    | `@konfiqo/web`, `/react`                    | Browser parts: payment, Turnstile challenges, browser sign-in, and React components (content, consent, pixels). |
 
 Start with the [`@konfiqo/client` README](packages/client/README.md), which
 includes [building your own storefront](packages/client/README.md#build-your-own-storefront)
@@ -33,10 +33,18 @@ Every name the old packages exported is exported by exactly one new entry
 binding). The full list is [`test/parity/map.json`](test/parity/map.json),
 which CI checks against the built packages.
 
+Intentional removals since then are listed in the parity test
+(`REMOVED`, `REMOVED_MEMBERS` in `test/export-parity.test.ts`) and in the
+changelogs: 0.14.0 removes the commerce email-code sign-in
+(`account.requestCode`, `account.signIn`, `account.signOut` and the types
+`AccountSession` and `RequestCodeOptions`); buyers sign in at the identity
+service instead (see the 0.14.0 entry of
+[`packages/client/CHANGELOG.md`](packages/client/CHANGELOG.md)).
+
 | Old import                  | New import                 | Names                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | --------------------------- | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `@konfiqo/storefront-sdk`   | `@konfiqo/client`          | `SDK_VERSION`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `@konfiqo/storefront-sdk`   | `@konfiqo/client/commerce` | everything else (122 names)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `@konfiqo/storefront-sdk`   | `@konfiqo/client/commerce` | everything else (120 names)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `@konfiqo/storefront-sdk`   | `@konfiqo/web`             | `ClosedPaymentMount`, `EmbeddedPaymentMount`, `loadTurnstile`, `mountPayment`, `MountPaymentOptions`, `PaymentMount`, `PaymentPresentation`, `RedirectPaymentMount`, `renderTurnstile`, `RenderTurnstileOptions`, `TURNSTILE_SCRIPT_URL`, `TurnstileApi`, `TurnstileWidget`, `UnsupportedPaymentMount`                                                                                                                                                                                                                                                                                                                                    |
 | `@konfiqo/storefront-react` | `@konfiqo/react`           | `CartSnapshot`, `CheckoutCallOptions`, `CheckoutSnapshot`, `ClientConfig`, `defaultCartStorage`, `isDeadCartError`, `isOrderSettled`, `ORDER_POLL_MAX_MS`, `ORDER_POLL_MIN_MS`, `orderPollDelay`, `ResourceResult`, `StorefrontHookError`, `StorefrontProvider`, `StorefrontProviderProps`, `useAccount`, `UseAccountResult`, `useCart`, `UseCartResult`, `useCartStorage`, `useCategories`, `useCheckout`, `UseCheckoutResult`, `useOrder`, `UseOrderOptions`, `UseOrderResult`, `useProduct`, `useProducts`, `useReturnActions`, `UseReturnActionsOptions`, `UseReturnActionsResult`, `useStore`, `useStorefrontClient`                 |
 | `@konfiqo/storefront-react` | `@konfiqo/web/react`       | `AdPixelsLoader`, `AdPixelsLoaderProps`, `AnalyticsEventType`, `AnalyticsExtra`, `AnalyticsTracker`, `AnalyticsTrackerProps`, `CheckoutChallenge`, `CheckoutChallengeHandle`, `CheckoutChallengeProps`, `configureAnalytics`, `configurePixels`, `ConsentProvider`, `ConsentProviderProps`, `ConsentRecord`, `ConsentState`, `Content`, `ContentComponents`, `ContentProps`, `firePixel`, `onSecretPage`, `OPTIONAL_CATEGORIES`, `OptionalCookieCategory`, `PaymentForm`, `PaymentFormProps`, `PixelEvent`, `recordConsent`, `renderContent`, `resetAnalytics`, `resetPixels`, `scrubbedLocation`, `StoredConsent`, `track`, `useConsent` |
@@ -49,7 +57,7 @@ npm run typecheck
 npm run lint         # eslint + prettier --check
 npm test
 npm run build        # client, then react, then web
-npm run test:parity  # after build: every 0.12.1 name is still exported
+npm run test:parity  # after build: every 0.12.1 name is still exported (bar intentional removals)
 ```
 
 `test:parity` reads the built declarations of every entry and compares them

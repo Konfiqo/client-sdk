@@ -5,6 +5,10 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 const entry = fileURLToPath(new URL('./index.ts', import.meta.url));
+// The client from source: the test runs before any build.
+const client = fileURLToPath(
+  new URL('../../client/src/index.ts', import.meta.url),
+);
 
 async function bundle(): Promise<string> {
   const out = await build({
@@ -16,6 +20,7 @@ async function bundle(): Promise<string> {
     globalName: 'KonfiqoWeb',
     target: 'es2022',
     logLevel: 'silent',
+    alias: { '@konfiqo/client': client },
   });
   return out.outputFiles[0]!.text;
 }

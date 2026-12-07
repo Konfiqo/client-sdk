@@ -1,6 +1,6 @@
 {
   "name": "@konfiqo/client",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "description": "Platform-neutral typed clients for the Konfiqo APIs; commerce under @konfiqo/client/commerce.",
   "license": "MIT",
   "keywords": [
@@ -47,6 +47,16 @@
       "require": {
         "types": "./dist/commerce/index.d.cts",
         "default": "./dist/commerce/index.cjs"
+      }
+    },
+    "./identity": {
+      "import": {
+        "types": "./dist/identity/index.d.ts",
+        "default": "./dist/identity/index.js"
+      },
+      "require": {
+        "types": "./dist/identity/index.d.cts",
+        "default": "./dist/identity/index.cjs"
       }
     },
     "./package.json": "./package.json"

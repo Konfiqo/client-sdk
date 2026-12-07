@@ -81,6 +81,7 @@ export function StorefrontProvider({
   const publishableKey = config?.publishableKey;
   const timeoutMs = config?.timeoutMs;
   const customFetch = config?.fetch;
+  const session = config?.session;
   const resolved = useMemo(() => {
     if (client) return client;
     if (baseUrl === undefined || publishableKey === undefined) {
@@ -91,8 +92,9 @@ export function StorefrontProvider({
       publishableKey,
       timeoutMs,
       fetch: customFetch,
+      session,
     });
-  }, [client, baseUrl, publishableKey, timeoutMs, customFetch]);
+  }, [client, baseUrl, publishableKey, timeoutMs, customFetch, session]);
 
   // Read by the cart store per call. Assigned during render (an
   // idempotent write of the latest props) so the store — keyed by

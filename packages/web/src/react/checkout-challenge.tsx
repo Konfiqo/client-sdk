@@ -6,7 +6,7 @@ import {
   type HTMLAttributes,
 } from 'react';
 import { useCheckoutAttempts } from '@konfiqo/react';
-import { renderTurnstile, type TurnstileWidget } from '@konfiqo/web';
+import { useTurnstileWidget } from './turnstile-widget';
 
 /** Props of {@link CheckoutChallenge}. */
 export interface CheckoutChallengeProps extends Omit<
@@ -49,53 +49,12 @@ export const CheckoutChallenge = forwardRef<
   { siteKey, onToken, onExpired, onError, ...divProps },
   handle,
 ) {
-  const ref = useRef<HTMLDivElement>(null);
-  const widget = useRef<TurnstileWidget | null>(null);
-  const callbacks = useRef({ onToken, onExpired, onError });
-  useEffect(() => {
-    callbacks.current = { onToken, onExpired, onError };
+  const { ref, reset } = useTurnstileWidget(siteKey, {
+    onToken,
+    onExpired,
+    onError,
   });
-
-  useEffect(() => {
-    const element = ref.current;
-    if (!element || !siteKey) return;
-    let active = true;
-    let rendered: TurnstileWidget | null = null;
-    renderTurnstile(element, siteKey, {
-      onToken: (t) => callbacks.current.onToken(t),
-      onExpired: () => callbacks.current.onExpired?.(),
-      onError: (code) => callbacks.current.onError?.(code),
-    }).then(
-      (w) => {
-        if (!active) {
-          w.remove();
-          return;
-        }
-        rendered = w;
-        widget.current = w;
-      },
-      (e: unknown) => {
-        if (active)
-          callbacks.current.onError?.(
-            e instanceof Error ? e : new Error(String(e)),
-          );
-      },
-    );
-    return () => {
-      active = false;
-      if (rendered) {
-        rendered.remove();
-        if (widget.current === rendered) widget.current = null;
-      }
-    };
-  }, [siteKey]);
-
-  const reset = () => {
-    if (!widget.current) return;
-    callbacks.current.onExpired?.();
-    widget.current.reset();
-  };
-  useImperativeHandle(handle, () => ({ reset }), []);
+  useImperativeHandle(handle, () => ({ reset }), [reset]);
 
   // Tokens are single-use: every settled checkout consumed (or rejected)
   // the current one.

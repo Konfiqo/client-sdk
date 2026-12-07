@@ -15,9 +15,9 @@ const pkg = JSON.parse(
 };
 
 describe('package.json', () => {
-  it('is @konfiqo/web at 0.13.0 and ships only dist, README and LICENSE', () => {
+  it('is @konfiqo/web at 0.14.0 and ships only dist, README and LICENSE', () => {
     expect(pkg.name).toBe('@konfiqo/web');
-    expect(pkg.version).toBe('0.13.0');
+    expect(pkg.version).toBe('0.14.0');
     expect(pkg.files).toEqual(['dist', 'README.md', 'LICENSE']);
   });
 
@@ -36,8 +36,8 @@ describe('package.json', () => {
 
   it('takes the client as an exact peer, react and @konfiqo/react as optional peers', () => {
     expect(pkg.peerDependencies).toEqual({
-      '@konfiqo/client': '0.13.0',
-      '@konfiqo/react': '0.13.0',
+      '@konfiqo/client': '0.14.0',
+      '@konfiqo/react': '0.14.0',
       react: '>=18',
     });
     expect(pkg.peerDependenciesMeta).toEqual({

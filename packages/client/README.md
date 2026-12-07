@@ -7,7 +7,9 @@ Components and React Native alike.
 - ESM + CJS + `.d.ts`. Zero runtime dependencies. TypeScript ≥ 5.0 for the
   types.
 - No `"use client"` directive on any entry: server components may import it.
-- No retries, no caching, no global state: one function call = one request.
+- No caching, no global state: one function call = one request. The one
+  retry is a request refused with 401 under a signed-in `Session`, sent
+  again once after the session refreshed.
 
 ```bash
 npm install @konfiqo/client
@@ -18,7 +20,8 @@ npm install @konfiqo/client
 | Entry                      | What it is                                                                                                                                                          |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `@konfiqo/client/commerce` | The Storefront API client (`createStorefrontClient`): catalog, carts, checkout, buyer order status and accounts, `StorefrontError`, models, money, cart-id storage. |
-| `@konfiqo/client`          | `SDK_VERSION`, `DEFAULT_TIMEOUT_MS`, the base error `KonfiqoError` and the request core (`createTransport`) the areas are built on.                                 |
+| `@konfiqo/client/identity` | End-user sign-in against the customer identity service (`createIdentityClient`): code sign-in, sign-out, userinfo, account settings, `IdentityError`.               |
+| `@konfiqo/client`          | `SDK_VERSION`, `DEFAULT_TIMEOUT_MS`, the base error `KonfiqoError`, the request core (`createTransport`) and the end-user session (`createSession`, DPoP, tokens).  |
 
 Browser-only helpers (presenting payment, the checkout challenge) are in
 [`@konfiqo/web`](https://github.com/Konfiqo/client-sdk/tree/main/packages/web#readme); the provider and hooks are in
@@ -188,6 +191,7 @@ Native) are refused too; keep the trusted key in a plain server process.
 | `serverKey`            | none           | server only, see Server usage                                  |
 | `buyerIp`              | none           | required with `serverKey` or `trustedStorefrontKey`            |
 | `buyerUserAgent`       | none           | optional; sent only with `serverKey` or `trustedStorefrontKey` |
+| `session`              | none           | apps: signs `account` calls and checkout (see Accounts)        |
 
 **`pk_test_` is not a test mode**: it places real orders against the
 tenant's payment connection. Test against a store whose payments are in the
@@ -228,9 +232,6 @@ Path arguments (slugs, ids) that are empty, `.` or `..` reject with a
 | `orders.createReturn(orderId, token, { lines, note? })`                                 | `POST /v1/orders/:id/returns`                  | `OrderReturn` (see [Returns](#returns)); the token goes in the body                                                                                                                                          |
 | `orders.cancelReturn(orderId, returnId, token)`                                         | `POST /v1/orders/:id/returns/:returnId/cancel` | `OrderReturn`, now `cancelled`                                                                                                                                                                               |
 | `carts.recover(token)`                                                                  | `POST /v1/carts/recover`                       | `{ cartId }`: a **new** cart with the abandoned cart's lines (see [Accounts](#accounts-and-cart-recovery))                                                                                                   |
-| `account.requestCode(email, { turnstileToken? })`                                       | `POST /v1/account/code`                        | nothing (202 for any address)                                                                                                                                                                                |
-| `account.signIn(email, code)`                                                           | `POST /v1/account/session`                     | `{ customer: { email } }`; sets the session cookie                                                                                                                                                           |
-| `account.signOut()`                                                                     | `DELETE /v1/account/session`                   | nothing                                                                                                                                                                                                      |
 | `account.get(page?)`                                                                    | `GET /v1/account`                              | `Account`: profile, `savedAddresses`, one page of `orders` (20, newest first)                                                                                                                                |
 | `account.updateProfile({ name, surname, phone })`                                       | `PUT /v1/account/profile`                      | nothing                                                                                                                                                                                                      |
 | `account.saveAddresses(list)`                                                           | `PUT /v1/account/addresses`                    | `SavedAddress[]` as stored (max 5, one default)                                                                                                                                                              |
@@ -238,23 +239,46 @@ Path arguments (slugs, ids) that are empty, `.` or `..` reject with a
 
 ### Accounts and cart recovery
 
-Buyers sign in with an e-mailed 6-digit code: `account.requestCode(email)`,
-then `account.signIn(email, code)` (a wrong, spent or expired code rejects
-`invalid_code`). The session is an **HttpOnly cookie** (`konfiqo_session`)
-the API sets on the store origin, so run the storefront on the same origin
-as the API (`baseUrl: '/api'`). Account calls send `credentials: 'include'`;
-`account.get()` rejects `not_signed_in` (401) without a session. Save a
-profile (`updateProfile`) before `saveAddresses`, else `profile_required`
-(409). `phone` must be a Turkish mobile number (`invalid_request` otherwise).
+Buyers sign in at the store's **customer identity service**
+(`store.identity`: `{ issuer, clientId }`, or null when the store has no
+sign-in), not at commerce. The account calls (`account.get`,
+`updateProfile`, `saveAddresses`) and `carts.checkout` then act as that
+buyer; `account.*` reject `not_signed_in` (401) without a valid sign-in.
+Save a profile (`updateProfile`) before `saveAddresses`, else
+`profile_required` (409). `phone` must be a Turkish mobile number
+(`invalid_request` otherwise). `Account.email` is the store's email for
+the buyer, else their verified one, and null when there is neither.
 
-**Same origin only.** Account calls (cookie sessions) work only when the
-storefront is served on the store domain and calls `/api` there. A storefront
-on another origin with a cross-origin `baseUrl` (for example
-`https://shop.example.com/api` from `https://my-app.example.net`) can use the
-catalog, carts and checkout, but not accounts: the session cookie belongs to
-the store domain (`SameSite=Lax`) and the API does not allow credentialed
-cross-origin requests, so the browser neither sends nor accepts the session
-on those calls.
+A signed-in checkout orders with the buyer's verified email and links the
+order to their account; a credential that does not verify is 401
+`not_signed_in` (never a silent guest order).
+
+**Browser (cookie session).** Sign in with `createBrowserIdentity` of
+[`@konfiqo/web`](../web/README.md#browser-sign-in): identity sets an
+HttpOnly `__Host-sid` cookie through the store's same-origin `/auth` proxy,
+and the browser sends it with the account and checkout calls. Run the
+storefront on the store domain with `baseUrl: '/api'`; no `session` option.
+A storefront on another origin with a cross-origin `baseUrl` (for example
+`https://shop.example.com/api` from `https://my-app.example.net`) can use
+the catalog, carts and guest checkout, but not accounts: the cookie belongs
+to the store host and the API does not allow credentialed cross-origin
+requests.
+
+**App (token session).** Sign in with `@konfiqo/client/identity` (see
+[End-user sessions and sign-in](#end-user-sessions-and-sign-in)) and pass
+the session to the client:
+
+```ts
+const sf = createStorefrontClient({ baseUrl, publishableKey, session });
+const account = await sf.account.get(); // Authorization: DPoP + DPoP proof
+```
+
+The `session` option needs the public `https://<store domain>/api` base:
+commerce checks the DPoP proof's URL against it, so `localhost` or a
+path-rewriting proxy is refused.
+
+A 401 `not_signed_in` is retried once after a token refresh; a refresh
+identity refuses rejects `IdentityError` `session_expired` (sign in again).
 
 **Server-side.** A server that renders for the buyer must forward the
 buyer's cookie: every method accepts `cookie` in its options.
@@ -268,8 +292,7 @@ const account = await sf.account.get(1, {
 
 The `cookie` option is a plain request header: browsers ignore it (they send
 the session cookie themselves). Forward it only from the buyer's own request,
-never store it or share a client's cookie across buyers. `Set-Cookie` from
-`signIn` is not exposed to you on a server: sign in from the browser.
+never store it or share a client's cookie across buyers.
 
 **Cart recovery.** An abandoned-cart e-mail links to
 `<store>/cart/recover?t=<token>`. Pass `t` to `carts.recover(token)`: it
@@ -541,9 +564,7 @@ To tell any client failure from other errors, use
 | `challenge_unavailable`   | 503      |                                                                                                                                                                                                                                         | the challenge could not be verified right now: retry in a moment                                                                                                              |
 | `too_many_open_orders`    | 429      |                                                                                                                                                                                                                                         | too many unpaid orders from this buyer: finish or wait out a pending payment                                                                                                  |
 | `not_signed_in`           | 401      |                                                                                                                                                                                                                                         | no valid session cookie: sign in                                                                                                                                              |
-| `invalid_code`            | 401      |                                                                                                                                                                                                                                         | wrong, spent or expired sign-in code (5 attempts per code)                                                                                                                    |
 | `profile_required`        | 409      |                                                                                                                                                                                                                                         | save the profile before saving addresses                                                                                                                                      |
-| `too_many_code_requests`  | 429      |                                                                                                                                                                                                                                         | too many codes requested from this address: wait                                                                                                                              |
 | `invalid_recovery_token`  | 400      |                                                                                                                                                                                                                                         | the recovery link is malformed or not for this store                                                                                                                          |
 | `cart_not_recoverable`    | 410      |                                                                                                                                                                                                                                         | the abandoned cart was ordered, expired or deleted: start a new cart                                                                                                          |
 | `unavailable`             | 503      |                                                                                                                                                                                                                                         | the account could not be read or saved right now: retry                                                                                                                       |
@@ -834,6 +855,98 @@ ad-pixel loader that use them.
 11. **Errors.** Map every code in the [table](#api-error-codes) to copy in
     your languages; never show `message` to buyers.
 
+## End-user sessions and sign-in
+
+A native app (or a server acting for one) signs a customer in with a code
+and keeps a `Session` (a browser uses cookie sessions instead:
+`createBrowserIdentity` of `@konfiqo/web`): DPoP-bound tokens (RFC 9449) and the key they are
+bound to. The session signs every request (`Authorization: DPoP <token>`
+plus a `DPoP` proof) and refreshes the tokens when they expire.
+
+```ts
+import {
+  createSession,
+  memoryTokenStore,
+  webCryptoDpopSigner,
+} from '@konfiqo/client';
+import { createIdentityClient } from '@konfiqo/client/identity';
+
+const session = createSession({
+  issuer: 'https://id.acme.example', // the identity issuer origin
+  clientId: 'acme-app', // a native client of that issuer
+  tokenStore: memoryTokenStore(), // use secure storage in an app
+  dpop: await webCryptoDpopSigner(),
+});
+const identity = createIdentityClient({
+  issuer: 'https://id.acme.example',
+  clientId: 'acme-app',
+  session,
+});
+
+const flow = await identity.startLogin();
+await identity.requestCode(flow, 'buyer@acme.example'); // or a phone number
+const { registered } = await identity.verifyCode(flow, '123456');
+await identity.userinfo(); // { sub, email, email_verified, … }
+await identity.signOut(); // revokes the refresh token, clears the store
+```
+
+- **Keys.** `webCryptoDpopSigner()` makes an ES256 (P-256) key pair whose
+  private key is not extractable. Tokens only work with the key they were
+  issued for: keep `signer.keyPair` (a `CryptoKeyPair`, storable as is in
+  IndexedDB) next to the tokens, and pass it back,
+  `webCryptoDpopSigner(keyPair)`, after a restart.
+- **Token store.** `TokenStore` is `get` / `set` / `clear` of `Tokens`
+  (`accessToken`, `refreshToken`, `expiresAt` in Unix milliseconds).
+  `memoryTokenStore()` keeps them in memory only.
+- **Signing other requests.** `session.authorize({method, url})` answers the
+  `authorization` and `dpop` headers for one request (`{}` when signed out),
+  refreshing an access token that expires within 30 s first. Give the
+  session as `auth` to `createTransport` and every request is signed; a
+  request refused as unauthenticated (401 with `WWW-Authenticate: DPoP …`,
+  or the code `not_signed_in` or `invalid_token`) is sent again once after
+  `session.refresh()`. Any other 401 is not retried.
+- **Refresh.** `session.refresh()` rotates the refresh token
+  (`POST /oauth2/token`); concurrent calls of one session share one
+  request. When identity refuses the stored refresh token
+  (`invalid_grant`, `invalid_client`), the tokens are cleared and it throws
+  `IdentityError` `session_expired`: sign in again. Any other failure (no
+  answer, a 429, another 4xx, a 5xx) keeps the tokens and throws identity's
+  error; try again later. A refresh still running when the session is
+  cleared or signed in again does not write its tokens.
+- **Lost responses.** Identity rotates the refresh token on every use. If
+  the answer is lost (the app was killed, the network dropped), the old
+  token stays stored; using it again within 10 seconds is refused without
+  harm, but later it counts as a reuse and identity revokes the whole
+  session: the user must sign in again.
+- **Several tabs or processes on one store.** Each `Session` coordinates
+  only its own refreshes. When a persistent store is shared (tabs,
+  workers), the loser of a refresh race keeps the winner's tokens instead
+  of signing out, but both send the same refresh token. Serialize refreshes
+  across contexts, for example with the Web Locks API:
+
+  ```ts
+  const session = createSession({ issuer, clientId, tokenStore, dpop });
+  const refresh = session.refresh.bind(session);
+  session.refresh = (rejected) =>
+    navigator.locks.request('acme-identity-refresh', () => refresh(rejected));
+  ```
+
+- **Commerce.** Pass the session to
+  `createStorefrontClient({ ..., session })`: the account calls and
+  checkout are signed (see [Accounts](#accounts-and-cart-recovery)).
+  `scripts/native-smoke.mjs` in the repository runs the whole path against
+  a live store.
+- **Settings.** `identity.startSettings()` and
+  `identity.submitSettings(flow, step)` change an email or phone, re-verify
+  or delete the account (`{method: 'delete_account', code}` also clears the
+  tokens).
+- **Errors.** Every failure is an `IdentityError` (a `KonfiqoError`) with
+  `code` (the identity `error` code, such as `invalid_code`,
+  `flow_not_found` or `too_many_code_requests`, or one of the SDK's:
+  `session_expired`, `not_signed_in`, `http_error`, `invalid_response`,
+  `network_error`, `timeout`, `aborted`) and `status` (`0` without a
+  response).
+
 ## The `@konfiqo/client` root
 
 ```ts
@@ -845,7 +958,7 @@ import {
 } from '@konfiqo/client';
 ```
 
-- `SDK_VERSION`: the version of this package (`'0.13.0'`).
+- `SDK_VERSION`: the version of this package (`'0.14.0'`).
 - `DEFAULT_TIMEOUT_MS`: the default per-request timeout, `15000`. The same
   binding is also exported by `@konfiqo/client/commerce`.
 - `KonfiqoError`: the base class of every error a client throws.
@@ -856,7 +969,15 @@ import {
   `TypeError` when `timeoutMs` is not a positive finite number. Its types
   are `Transport`, `TransportOptions`, `TransportCallOptions`,
   `TransportFlags`, `TransportErrors` and `TransportMethod`. Storefront
-  code needs `createStorefrontClient`, not this.
+  code needs `createStorefrontClient`, not this. With `auth` (a
+  `TransportAuth`, such as a `Session`) it signs every request and retries
+  a 401 once after a refresh.
+- `createSession`, `memoryTokenStore`, `webCryptoDpopSigner`,
+  `createDpopProof`, `REFRESH_LEEWAY_MS` and `IdentityError`: the end-user
+  session (see [above](#end-user-sessions-and-sign-in)), with the types
+  `Session`, `SessionOptions`, `Tokens`, `TokenStore`, `DpopSigner`,
+  `WebCryptoDpopSigner`, `DpopRequest`, `TransportAuth`,
+  `IdentityClientErrorCode` and `IdentityApiErrorCode`.
 
 ## License
 

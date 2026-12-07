@@ -286,6 +286,22 @@ export interface Store {
    * field only when true. Absent on older API versions: read as `false`.
    */
   hasGiftCards: boolean;
+  /**
+   * The store's customer identity service, or null when buyers cannot sign
+   * in. In a browser, sign in through `@konfiqo/web`'s
+   * `createBrowserIdentity({ clientId })` (the store proxies `/auth` to
+   * `issuer`); in an app, through `@konfiqo/client/identity` with your
+   * own native client id. Absent on older API versions: read as null.
+   */
+  identity: StoreIdentity | null;
+}
+
+/** `Store.identity`: where the store's buyers sign in. */
+export interface StoreIdentity {
+  /** The identity issuer origin (`https://id.acme.example`). */
+  issuer: string;
+  /** The store's web client id (browser sign-in). */
+  clientId: string;
 }
 
 /** The marketing consent text served in `Store.marketingConsent`. */
@@ -1071,11 +1087,6 @@ export interface CreateReturnInput {
 
 // ----------------------------------------------------------------- account
 
-/** `POST /v1/account/session`: the signed-in buyer. */
-export interface AccountSession {
-  customer: { email: string };
-}
-
 /** `PUT /v1/account/profile` body. */
 export interface AccountProfileInput {
   /** First name (1-100 characters). */
@@ -1116,7 +1127,12 @@ export interface AccountOrder {
 
 /** `GET /v1/account`. Name, surname and phone are null until a profile is saved. */
 export interface Account {
-  email: string;
+  /**
+   * The store customer's email, else the buyer's verified one at the
+   * identity service; null when there is neither (a buyer who signed in
+   * with a phone number and has not ordered).
+   */
+  email: string | null;
   name: string | null;
   surname: string | null;
   phone: string | null;

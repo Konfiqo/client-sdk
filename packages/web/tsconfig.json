@@ -5,6 +5,7 @@
     "jsx": "react-jsx",
     // The packages from source, so typecheck needs no build.
     "paths": {
+      "@konfiqo/client": ["../client/src/index.ts"],
       "@konfiqo/client/commerce": ["../client/src/commerce/index.ts"],
       "@konfiqo/react": ["../react/src/index.ts"],
       "@konfiqo/web": ["./src/index.ts"]

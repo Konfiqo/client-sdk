@@ -10,6 +10,10 @@ export default defineConfig({
     // components and `@konfiqo/react` share one provider context.
     alias: [
       {
+        find: /^@konfiqo\/client$/,
+        replacement: source('client/src/index.ts'),
+      },
+      {
         find: /^@konfiqo\/client\/commerce$/,
         replacement: source('client/src/commerce/index.ts'),
       },

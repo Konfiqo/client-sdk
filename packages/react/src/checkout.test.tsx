@@ -98,6 +98,7 @@ describe('useCheckout', () => {
         codeReason: null,
         giftCardMinor: 0,
         amountDueMinor: 1200,
+        giftCards: [],
         giftCardReason: null,
       }),
     );

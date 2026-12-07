@@ -323,8 +323,8 @@ export class CartStore {
   removeCode = () => this.write((id) => this.client.carts.removeCode(id));
   applyGiftCard = (code: string) =>
     this.write((id) => this.client.carts.applyGiftCard(id, code));
-  removeGiftCard = () =>
-    this.write((id) => this.client.carts.removeGiftCard(id));
+  removeGiftCard = (cardId?: string) =>
+    this.write((id) => this.client.carts.removeGiftCard(id, cardId));
 
   /** The shipping options of the cart (empty when there is no cart yet). */
   shippingOptions = async (

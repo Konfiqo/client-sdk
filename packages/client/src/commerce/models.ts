@@ -182,12 +182,14 @@ export interface AgreementsQuote {
   appliedCampaigns: AppliedCampaign[];
   pendingCampaigns: PendingCampaign[];
   codeReason: CouponReason | null;
-  /** The gift card's share of the total, minor units (0 without a card). */
+  /** What the gift cards pay of the total together, minor units (0 without a card). */
   giftCardMinor: number;
   /** What the buyer pays by card: `totalMinor - giftCardMinor`. */
   amountDueMinor: number;
-  /** Last four characters of the cart's gift card code, or null. */
+  /** Last four characters of the first gift card's code, or null. */
   giftCardLast4: string | null;
+  /** Every gift card on the cart in the order applied, with its share. Absent on older APIs: derived from the single card, or `[]`. */
+  giftCards: GiftCardShare[];
   /**
    * Why the cart's gift card pays nothing now (as in `cart_changed`), or
    * null when it pays or there is none. Absent on older APIs: null.
@@ -437,9 +439,25 @@ export interface ProductListQuery {
  * - `unknown`: no issued card has this code;
  * - `expired`: past its expiry date;
  * - `empty`: its balance is 0;
- * - `inactive`: the seller switched it off.
+ * - `inactive`: the seller switched it off;
+ * - `too_many`: the cart already holds the most cards one order takes (5).
  */
-export type GiftCardReason = 'unknown' | 'expired' | 'empty' | 'inactive';
+export type GiftCardReason =
+  'unknown' | 'expired' | 'empty' | 'inactive' | 'too_many';
+
+/** A gift card on a cart (or quote) and the share of the total it pays. */
+export interface GiftCardShare {
+  /**
+   * The card's id, to remove it with `carts.removeGiftCard(cartId, id)`.
+   * Empty from an API that carries one card only (remove then takes the
+   * cart's cards off).
+   */
+  id: string;
+  /** Last four characters of the card's code. */
+  last4: string;
+  /** What this card pays of the total, minor units (0 once the cards before it cover it). */
+  amountMinor: number;
+}
 
 /**
  * Why an entered coupon code (or a campaign) did not apply:
@@ -679,8 +697,9 @@ export interface Cart {
    */
   codeReason: CouponReason | null;
   /**
-   * The gift card's share of `totalMinor`, minor units: the card pays
-   * `min(balance, totalMinor)`. Absent on older APIs: the SDK reads it as 0.
+   * What the gift cards pay of `totalMinor` together, minor units: each card,
+   * in the order applied, pays `min(balance, what is left of the total)`.
+   * Absent on older APIs: the SDK reads it as 0.
    */
   giftCardMinor: number;
   /**
@@ -690,11 +709,17 @@ export interface Cart {
    */
   amountDueMinor: number;
   /**
-   * Last four characters of the gift card entered on the cart, or null.
-   * Absent on older APIs: the SDK reads it as null. The full code is never
-   * returned.
+   * Last four characters of the first gift card entered on the cart, or
+   * null. Absent on older APIs: the SDK reads it as null. The full code is
+   * never returned.
    */
   giftCardLast4: string | null;
+  /**
+   * Every gift card on the cart in the order applied, each with the share
+   * it pays (`[]` without one). Absent on older APIs: the SDK reads the
+   * single card from `giftCardLast4`/`giftCardMinor`, with an empty `id`.
+   */
+  giftCards: GiftCardShare[];
   /** The selected shipping option id, or null when none (or no longer offered). */
   shippingOption: string | null;
   /** The buyer, or null before `setCustomer`. */
@@ -984,8 +1009,10 @@ export interface Order {
   giftCardMinor: number;
   /** Paid by card or other provider: `totalMinor - giftCardMinor`. Absent on older APIs: the SDK reads it as `totalMinor`. */
   amountDueMinor: number;
-  /** Last four characters of the gift card used, or null. Absent on older APIs: the SDK reads it as null. */
+  /** Last four characters of the first gift card used, or null. Absent on older APIs: the SDK reads it as null. */
   giftCardLast4: string | null;
+  /** Last four characters of every gift card used, in the order applied (`[]` without one). Absent on older APIs: the SDK reads `giftCardLast4` as one. */
+  giftCardLast4s: string[];
   /** When the order was placed (ISO date), or null. */
   placedAt: string | null;
   /** Shipping address as entered (string fields of the address shape). */

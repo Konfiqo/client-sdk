@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.15.0
+
+- `removeGiftCard(cardId?)` removes one gift card by the `id` in
+  `cart.giftCards`, or every card without it. Needs `@konfiqo/client` 0.15.0.
+- Released with `@konfiqo/client` and `@konfiqo/web` 0.15.0 (`@konfiqo/web`
+  has no change of its own).
+
 ## 0.14.0
 
 - Peer dependency `@konfiqo/client` `0.14.0`. **Breaking** through it: the

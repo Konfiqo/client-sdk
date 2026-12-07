@@ -717,6 +717,7 @@ describe('coupon codes and campaign discounts', () => {
       giftCardMinor: 0,
       amountDueMinor: 2300,
       giftCardLast4: null,
+      giftCards: [],
       giftCardReason: null,
     });
   });
@@ -744,6 +745,7 @@ describe('coupon codes and campaign discounts', () => {
       giftCardMinor: 0,
       amountDueMinor: 2500,
       giftCardLast4: null,
+      giftCards: [],
       giftCardReason: null,
     });
     const old = setup(() =>
@@ -944,6 +946,96 @@ describe('gift cards', () => {
       url: `${BASE}/v1/carts/c1/gift-card`,
     });
     expect(calls[0]!.body).toBeUndefined();
+  });
+
+  it('a cart lists every gift card with the share it pays', async () => {
+    const { client } = setup(() =>
+      json(200, {
+        ...baseCart,
+        giftCardMinor: 2500,
+        amountDueMinor: 0,
+        giftCardLast4: 'K7M2',
+        giftCards: [
+          { id: 'g1', last4: 'K7M2', amountMinor: 1000 },
+          { id: 'g2', last4: 'ABCD', amountMinor: 1500 },
+          { id: 'bad' },
+          'junk',
+        ],
+      }),
+    );
+    const cart = await client.carts.get('c1');
+    expect(cart.giftCards).toEqual([
+      { id: 'g1', last4: 'K7M2', amountMinor: 1000 },
+      { id: 'g2', last4: 'ABCD', amountMinor: 1500 },
+    ]);
+  });
+
+  it('an older API (no giftCards) reads its one card as a single entry with no id; none reads []', async () => {
+    const one = setup(() =>
+      json(200, {
+        ...baseCart,
+        giftCardMinor: 1000,
+        amountDueMinor: 1500,
+        giftCardLast4: 'K7M2',
+      }),
+    );
+    expect((await one.client.carts.get('c1')).giftCards).toEqual([
+      { id: '', last4: 'K7M2', amountMinor: 1000 },
+    ]);
+    const none = setup(() => json(200, baseCart));
+    expect((await none.client.carts.get('c1')).giftCards).toEqual([]);
+  });
+
+  it('removeGiftCard with a card id sends DELETE .../gift-card/:id', async () => {
+    const { client, calls } = setup(() => json(200, baseCart));
+    await client.carts.removeGiftCard('c1', 'g 1');
+    expect(calls[0]).toMatchObject({
+      method: 'DELETE',
+      url: `${BASE}/v1/carts/c1/gift-card/g%201`,
+    });
+    // An entry with no id (an older API) removes the cart's cards.
+    await client.carts.removeGiftCard('c1', '');
+    expect(calls[1]!.url).toBe(`${BASE}/v1/carts/c1/gift-card`);
+    // The older (cartId, options) call still removes every card.
+    await client.carts.removeGiftCard('c1', {});
+    expect(calls[2]!.url).toBe(`${BASE}/v1/carts/c1/gift-card`);
+  });
+
+  it('a gift card refused as too_many keeps its reason', async () => {
+    const { client } = setup(() =>
+      json(422, { error: 'gift_card_invalid', reason: 'too_many' }),
+    );
+    const e = await rejection(client.carts.applyGiftCard('c1', 'X'));
+    expect(e.details).toEqual({ reason: 'too_many' });
+  });
+
+  it('an order lists the last four of every card, from giftCardLast4s or the single older field', async () => {
+    const order = {
+      id: 'o1',
+      number: '1',
+      status: 'paid',
+      currency: 'TRY',
+      lines: [],
+      totalMinor: 5000,
+    };
+    const many = setup(() =>
+      json(200, {
+        ...order,
+        giftCardMinor: 3000,
+        giftCardLast4: 'K7M2',
+        giftCardLast4s: ['K7M2', 'ABCD'],
+      }),
+    );
+    expect((await many.client.orders.get('o1', 't')).giftCardLast4s).toEqual([
+      'K7M2',
+      'ABCD',
+    ]);
+    const old = setup(() =>
+      json(200, { ...order, giftCardMinor: 3000, giftCardLast4: 'K7M2' }),
+    );
+    expect((await old.client.orders.get('o1', 't')).giftCardLast4s).toEqual([
+      'K7M2',
+    ]);
   });
 
   it('a cart without gift card fields reads 0, totalMinor and null', async () => {
@@ -1260,6 +1352,7 @@ describe('errors', () => {
         codeReason: null,
         giftCardMinor: 0,
         amountDueMinor: 5190,
+        giftCards: [],
         giftCardReason: null,
       },
     },

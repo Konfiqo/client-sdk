@@ -111,8 +111,8 @@ const {
   setShippingOption, // (optionId) => Promise<Cart>
   applyCode, // (code) => Promise<Cart>. One coupon code per cart; refused: coupon_invalid
   removeCode, // () => Promise<Cart>
-  applyGiftCard, // (code) => Promise<Cart>. One gift card per cart; refused: gift_card_invalid
-  removeGiftCard, // () => Promise<Cart>
+  applyGiftCard, // (code) => Promise<Cart>. Up to 5 per cart, paid in order; refused: gift_card_invalid
+  removeGiftCard, // (cardId?) => Promise<Cart>; one card by its id in cart.giftCards, or all
   shippingOptions, // (options?) => Promise<ShippingOptionList>, { items: [] } without a cart
   refresh, // () => Promise<void>. Reads the cart again
   reset, // () => void. Forgets the cart (e.g. after its order is paid)

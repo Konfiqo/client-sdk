@@ -87,6 +87,7 @@ export function makeCart(id: string, patch: Partial<Cart> = {}): Cart {
     giftCardMinor: 0,
     amountDueMinor: 0,
     giftCardLast4: null,
+    giftCards: [],
     shippingOption: null,
     customer: null,
     shippingAddress: null,

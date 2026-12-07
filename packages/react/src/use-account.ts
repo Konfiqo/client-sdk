@@ -2,12 +2,17 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { isStorefrontError, type Account } from '@konfiqo/client/commerce';
 import type { StorefrontHookError } from './cart-store';
 import { useStorefrontContext } from './provider';
+import { useOptionalSession } from './use-session';
 
 /** What {@link useAccount} returns. */
 export interface UseAccountResult {
   /** The signed-in buyer's account, or null. */
   account: Account | null;
-  /** `loading` until the first read answers; `signedOut` on a 401. */
+  /**
+   * `loading` until the first read answers; `signedOut` on a 401. Under a
+   * `SessionProvider`, follows `useSession()`: `loading` while it is,
+   * `signedOut` (without a read) when it is, and a read when signed in.
+   */
   status: 'loading' | 'signedOut' | 'signedIn';
   /**
    * The last read's error when it was not a 401 (e.g. network, timeout),
@@ -27,8 +32,11 @@ interface State {
 
 /**
  * The buyer's account (`client.account.get()`), read after mount. A 401
- * (no or an ended session) means `signedOut`. Sign in / out and saves go
- * through `useStorefrontClient().account`; call `refresh()` afterwards.
+ * (no or an ended session) means `signedOut`. Under a `SessionProvider`
+ * the account is read only while the session is signed in, and again
+ * when the signed-in buyer changes; sign-in and sign-out go through the
+ * session. Saves go through `useStorefrontClient().account`; call
+ * `refresh()` afterwards.
  */
 export function useAccount(): UseAccountResult {
   const { client } = useStorefrontContext();
@@ -39,9 +47,25 @@ export function useAccount(): UseAccountResult {
   });
   const seq = useRef(0);
   const alive = useRef(true);
+  const session = useOptionalSession();
+  // 'any': no SessionProvider, the read itself tells signed in or out.
+  const gate = session ? session.status : 'any';
+  const cid = session?.cid ?? null;
+  const readFor = useRef<string | null>(null);
 
   const refresh = useCallback(async () => {
     const mine = ++seq.current;
+    if (gate === 'loading') return;
+    if (gate === 'signedOut') {
+      readFor.current = null;
+      setState({ account: null, status: 'signedOut', error: null });
+      return;
+    }
+    if (gate === 'signedIn' && readFor.current !== cid) {
+      // Another buyer: never show the previous one's account meanwhile.
+      readFor.current = cid;
+      setState({ account: null, status: 'loading', error: null });
+    }
     try {
       const account = await client.account.get();
       if (!alive.current || mine !== seq.current) return;
@@ -60,7 +84,7 @@ export function useAccount(): UseAccountResult {
         error,
       }));
     }
-  }, [client]);
+  }, [client, gate, cid]);
 
   useEffect(() => {
     alive.current = true;

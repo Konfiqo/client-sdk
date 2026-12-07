@@ -1,13 +1,14 @@
 # @konfiqo/web
 
 The browser parts of the Konfiqo commerce client: presenting a checkout's
-payment, the Turnstile checkout challenge, and React components for store
-content, cookie consent, analytics and ad pixels.
+payment, the Turnstile checkout challenge, browser sign-in at the customer
+identity service, and React components for store content, cookie consent,
+analytics and ad pixels.
 
 - ESM + CJS + `.d.ts`. One runtime dependency: `@markdoc/markdoc` (store
   content).
-- Peer dependencies: `@konfiqo/client` `0.13.0`; for `@konfiqo/web/react`
-  also `@konfiqo/react` `0.13.0` and `react` ≥ 18 (optional otherwise).
+- Peer dependencies: `@konfiqo/client` `0.14.0`; for `@konfiqo/web/react`
+  also `@konfiqo/react` `0.14.0` and `react` ≥ 18 (optional otherwise).
   Install them yourself, so your code and this package share one
   `StorefrontError` class and one `<StorefrontProvider>` context.
 - Importing is safe on the server: nothing touches `window`, `document` or
@@ -22,10 +23,10 @@ npm install @konfiqo/web @konfiqo/client @konfiqo/react
 
 ## Entries
 
-| Entry                | What it is                                                                                                                                                                                             |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `@konfiqo/web`       | `mountPayment` (present a checkout's payment), `loadTurnstile`, `renderTurnstile`, `TURNSTILE_SCRIPT_URL` and their types. No `"use client"` directive.                                                |
-| `@konfiqo/web/react` | `<PaymentForm>`, `<CheckoutChallenge>`, `<Content>` / `renderContent`, `<ConsentProvider>` / `useConsent`, analytics (`<AnalyticsTracker>`) and ad pixels (`<AdPixelsLoader>`). Marked `"use client"`. |
+| Entry                | What it is                                                                                                                                                                                                                                           |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@konfiqo/web`       | `mountPayment` (present a checkout's payment), `loadTurnstile`, `renderTurnstile`, `TURNSTILE_SCRIPT_URL`, `createBrowserIdentity` (browser sign-in) and their types. No `"use client"` directive.                                                   |
+| `@konfiqo/web/react` | `<PaymentForm>`, `<CheckoutChallenge>`, `<SignInChallenge>`, `browserSessionAdapter`, `<Content>` / `renderContent`, `<ConsentProvider>` / `useConsent`, analytics (`<AnalyticsTracker>`) and ad pixels (`<AdPixelsLoader>`). Marked `"use client"`. |
 
 The names, props and behaviour are unchanged from
 `@konfiqo/storefront-sdk` and `@konfiqo/storefront-react` 0.12.1; only the
@@ -145,6 +146,47 @@ async function pay() {
 - With a Content Security Policy, allow `https://challenges.cloudflare.com`
   in `script-src` and `frame-src`.
 
+## Browser sign-in
+
+Buyers sign in at the store's customer identity service with a one-time
+code. The store proxies `/auth/*` same-origin to the identity service, so
+the session cookie (`__Host-sid`, HttpOnly) and the flow's CSRF cookie are
+first-party and the page never sees a token. Commerce reads the same
+cookie on the account and checkout calls (use `baseUrl: '/api'`).
+
+```ts
+import { createStorefrontClient } from '@konfiqo/client/commerce';
+import { createBrowserIdentity } from '@konfiqo/web';
+
+const store = await sf.store.get();
+if (store.identity) {
+  const identity = createBrowserIdentity({
+    clientId: store.identity.clientId, // baseUrl defaults to '/auth'
+  });
+  const { flow, challenge } = await identity.start();
+  // Render challenge.siteKey with <SignInChallenge> (or renderTurnstile).
+  await identity.requestCode(flow, 'buyer@acme.example', turnstileToken);
+  const { registered } = await identity.verifyCode(flow, '123456');
+  await identity.whoami(); // { sub, cid }, or null when signed out
+  await sf.account.get(); // the signed-in buyer's account
+  await identity.signOut();
+}
+```
+
+- Every request sends `credentials: 'include'` and goes to
+  `${baseUrl}/self-service/...` or `${baseUrl}/sessions/whoami`.
+- `requestCode` needs a fresh Turnstile token of the flow's challenge
+  (single-use: reset the widget after each request). A flow expires
+  (`flow.expiresAt`); start a new one then.
+- Errors are `IdentityError`s of `@konfiqo/client`: switch on `code`
+  (`challenge_failed`, `csrf_failed`, `origin_not_allowed`,
+  `invalid_code`, `flow_not_found`, `too_many_code_requests`, …).
+  `whoami()` answers null on a 401 and rejects on any other failure.
+
+With React, give `browserSessionAdapter(identity)` to `SessionProvider`
+of `@konfiqo/react`: `useSession()` and `useAccount()` then follow the
+cookie session; call `useSession().refresh()` after `verifyCode`.
+
 ## React components (`@konfiqo/web/react`)
 
 Client components (the build is marked `"use client"`) for use under a
@@ -217,6 +259,27 @@ const { checkout } = useCheckout();
   ref: `ref.current.reset()`.
 - On your own domain, it must be in the store's domains / allowed origins
   and in the widget's hostname list (see [`@konfiqo/client` README](https://github.com/Konfiqo/client-sdk/tree/main/packages/client#readme)).
+
+### `<SignInChallenge>`
+
+```tsx
+const challengeRef = useRef<SignInChallengeHandle>(null);
+
+<SignInChallenge
+  ref={challengeRef}
+  siteKey={started.challenge.siteKey}
+  onToken={setTurnstileToken}
+  onExpired={() => setTurnstileToken(null)}
+/>;
+
+await identity.requestCode(started.flow, email, turnstileToken);
+challengeRef.current?.reset(); // tokens are single-use
+```
+
+The Turnstile widget of a browser login flow, rendered with
+`renderTurnstile` like `<CheckoutChallenge>`; an empty `siteKey` renders an
+empty `<div>`. It does not reset itself: call `reset()` after every code
+request. The widget is removed on unmount.
 
 ### Store content and blog
 

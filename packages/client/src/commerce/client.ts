@@ -5,6 +5,7 @@ import {
   type TransportErrors,
   type TransportMethod,
 } from '../transport';
+import type { Session } from '../session/session';
 import { StorefrontError, errorFromResponse } from './errors';
 import {
   normalizeAgreements,
@@ -19,7 +20,6 @@ import type {
   BlogPostList,
   Account,
   AccountProfileInput,
-  AccountSession,
   Cart,
   CategoryList,
   CartAgreements,
@@ -63,22 +63,13 @@ export interface RequestOptions {
   signal?: AbortSignal;
   /**
    * **Server-side only.** A `Cookie` header to forward, so a server-rendered
-   * storefront can call the account routes as the buyer: pass the incoming
-   * request's `cookie` header (or just `konfiqo_session=<value>`). Browsers
-   * ignore a `Cookie` header set from script; there the session cookie rides
-   * along automatically (`credentials: 'include'`).
+   * storefront can call the account routes (and checkout) as the buyer:
+   * pass the incoming request's `cookie` header (or just
+   * `__Host-sid=<value>`). Browsers ignore a `Cookie` header set from
+   * script; there the identity session cookie rides along by itself on a
+   * same-origin `baseUrl`.
    */
   cookie?: string;
-}
-
-/** Options of `account.requestCode`. */
-export interface RequestCodeOptions extends RequestOptions {
-  /**
-   * The challenge token (Cloudflare Turnstile), required when the store
-   * asks for one (`store.checkoutChallenge`). Single-use. Sent as
-   * `x-konfiqo-turnstile-token`.
-   */
-  turnstileToken?: string;
 }
 
 /**
@@ -158,6 +149,16 @@ export interface StorefrontClientOptions {
    * `User-Agent` header of the incoming request.
    */
   buyerUserAgent?: string;
+  /**
+   * The buyer's signed-in identity session (`createSession` of
+   * `@konfiqo/client`), for apps and other non-browser callers: the
+   * `account` calls and `carts.checkout` then carry `Authorization: DPoP`
+   * and a `DPoP` proof, and a 401 `not_signed_in` is retried once after
+   * a refresh. Leave it out in a browser: there the identity cookie
+   * (`__Host-sid`, set through the store's `/auth` proxy) signs the buyer
+   * in, which needs a same-origin `baseUrl` (`/api`).
+   */
+  session?: Session;
 }
 
 /**
@@ -319,6 +320,12 @@ export interface StorefrontClient {
      * Aborting (`signal`) only stops waiting: the server may still place
      * the order. Read the cart again before showing a result.
      *
+     * A signed-in buyer (the `session` option, or the identity cookie)
+     * orders with their verified email and the order is linked to their
+     * account; a credential that does not verify is 401 `not_signed_in`
+     * (retried once after a refresh with a `session`). Without one the
+     * buyer checks out as a guest.
+     *
      * When `store.checkoutChallenge` is set, pass a fresh
      * `turnstileToken` (see `renderTurnstile`); tokens are single-use, so
      * reset the widget after every call. Re-opening payment on an already
@@ -371,29 +378,16 @@ export interface StorefrontClient {
     ): Promise<OrderReturn>;
   };
   /**
-   * The signed-in buyer's account. Sign-in is by an e-mailed one-time code;
-   * the session is an HttpOnly cookie (`konfiqo_session`) the API sets on the
-   * store origin, so these calls send `credentials: 'include'`. On a server,
-   * forward the buyer's cookie with the `cookie` call option.
+   * The signed-in buyer's account. Buyers sign in at the store's identity
+   * service (`store.identity`), not here: in a browser with `@konfiqo/web`'s
+   * `createBrowserIdentity` (the `__Host-sid` cookie, sent along on a
+   * same-origin `baseUrl`; these calls also send `credentials:
+   * 'include'`), in an app with `@konfiqo/client/identity` and the
+   * `session` option. On a server, forward the buyer's cookie with the
+   * `cookie` call option. Every call rejects `not_signed_in` (401) without
+   * a valid sign-in.
    */
   readonly account: {
-    /**
-     * `POST /v1/account/code`: e-mails a 6-digit code. Resolves the same for
-     * any address (202); rejects `too_many_code_requests` (429),
-     * `challenge_required` / `challenge_failed`, `invalid_request`.
-     */
-    requestCode(email: string, options?: RequestCodeOptions): Promise<void>;
-    /**
-     * `POST /v1/account/session`: signs in with the code. A wrong, spent or
-     * expired code rejects `invalid_code` (401).
-     */
-    signIn(
-      email: string,
-      code: string,
-      options?: RequestOptions,
-    ): Promise<AccountSession>;
-    /** `DELETE /v1/account/session`: signs out (always succeeds). */
-    signOut(options?: RequestOptions): Promise<void>;
     /**
      * `GET /v1/account[?page=]`: profile, saved addresses and a page of
      * orders (20 per page, newest first). Rejects `not_signed_in` (401).
@@ -524,17 +518,22 @@ export function createStorefrontClient(
     baseHeaders[BUYER_USER_AGENT_HEADER] = buyerUserAgent;
   }
 
-  const { request } = createTransport({
-    baseUrl,
-    // Read per call, as before the transport split: a `fetch` set on the
-    // options object later is still used.
-    get fetch() {
-      return options.fetch;
-    },
-    timeoutMs,
-    headers: baseHeaders,
-    errors: storefrontErrors,
-  });
+  const transport = (auth?: Session) =>
+    createTransport({
+      baseUrl,
+      // Read per call, as before the transport split: a `fetch` set on the
+      // options object later is still used.
+      get fetch() {
+        return options.fetch;
+      },
+      timeoutMs,
+      headers: baseHeaders,
+      errors: storefrontErrors,
+      auth,
+    }).request;
+  const request = transport();
+  // The buyer's calls (account, checkout): signed with the session, if any.
+  const signed = options.session ? transport(options.session) : request;
 
   const get = <T>(path: () => string, options?: RequestOptions) =>
     request<T>('GET', path, undefined, options);
@@ -546,7 +545,7 @@ export function createStorefrontClient(
     o?: RequestOptions,
     extra: Record<string, string> = {},
     emptyOk = false,
-  ) => request<T>(method, () => path, body, o, extra, { ...acct, emptyOk });
+  ) => signed<T>(method, () => path, body, o, extra, { ...acct, emptyOk });
   const cart = (id: string) => `/v1/carts/${seg(id)}`;
   const cartRequest = async (
     method: Method,
@@ -679,7 +678,7 @@ export function createStorefrontClient(
             },
           );
         }
-        return request<CheckoutResult>(
+        return signed<CheckoutResult>(
           'POST',
           () => `${cart(cartId)}/checkout`,
           { agreementsHash: o.agreementsHash },
@@ -719,21 +718,6 @@ export function createStorefrontClient(
         ),
     },
     account: {
-      requestCode: (email, o) =>
-        send<void>(
-          'POST',
-          '/v1/account/code',
-          { email },
-          o,
-          o?.turnstileToken
-            ? { [TURNSTILE_TOKEN_HEADER]: o.turnstileToken }
-            : {},
-          true,
-        ),
-      signIn: (email, code, o) =>
-        send<AccountSession>('POST', '/v1/account/session', { email, code }, o),
-      signOut: (o) =>
-        send<void>('DELETE', '/v1/account/session', undefined, o, {}, true),
       get: (page, o) =>
         send<Account>(
           'GET',

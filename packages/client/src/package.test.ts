@@ -13,9 +13,9 @@ const pkg = JSON.parse(
 };
 
 describe('package.json', () => {
-  it('is @konfiqo/client at 0.13.0 and ships only dist, README and LICENSE', () => {
+  it('is @konfiqo/client at 0.14.0 and ships only dist, README and LICENSE', () => {
     expect(pkg.name).toBe('@konfiqo/client');
-    expect(pkg.version).toBe('0.13.0');
+    expect(pkg.version).toBe('0.14.0');
     expect(pkg.files).toEqual(['dist', 'README.md', 'LICENSE']);
   });
 

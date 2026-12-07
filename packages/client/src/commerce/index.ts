@@ -11,7 +11,6 @@ export {
 } from './client';
 export type {
   CheckoutOptions,
-  RequestCodeOptions,
   RequestOptions,
   StorefrontClient,
   StorefrontClientOptions,

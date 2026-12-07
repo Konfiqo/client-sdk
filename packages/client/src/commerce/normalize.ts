@@ -10,6 +10,7 @@ import type {
   Order,
   PendingCampaign,
   Store,
+  StoreIdentity,
 } from './models';
 
 /**
@@ -170,10 +171,23 @@ export function normalizeAgreements(a: CartAgreements): CartAgreements {
   return { ...a, quote };
 }
 
+/** `Store.identity` as served, or null (absent, or not the expected shape). */
+function identityOf(v: unknown): StoreIdentity | null {
+  const i = v as Partial<StoreIdentity> | null | undefined;
+  return i &&
+    typeof i.issuer === 'string' &&
+    i.issuer &&
+    typeof i.clientId === 'string' &&
+    i.clientId
+    ? { issuer: i.issuer, clientId: i.clientId }
+    : null;
+}
+
 /**
  * Flags absent on older APIs: `hasCodeCampaigns` true (the code field
  * stays), `companyInvoice` false (no Kurumsal choice), `pricesIncludeTax`
- * true (no "+ KDV"), `hasGiftCards` false (no gift card field).
+ * true (no "+ KDV"), `hasGiftCards` false (no gift card field),
+ * `identity` null (no sign-in).
  */
 export function normalizeStore(s: Store): Store {
   const r = s as unknown as Record<string, unknown>;
@@ -183,5 +197,6 @@ export function normalizeStore(s: Store): Store {
     companyInvoice: r.companyInvoice === true,
     pricesIncludeTax: r.pricesIncludeTax !== false,
     hasGiftCards: r.hasGiftCards === true,
+    identity: identityOf(r.identity),
   };
 }

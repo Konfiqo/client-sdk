@@ -15,7 +15,12 @@ for (const [name, root, react] of [
   ['esm', await import('@konfiqo/web'), await import('@konfiqo/web/react')],
   ['cjs', require('@konfiqo/web'), require('@konfiqo/web/react')],
 ]) {
-  for (const fn of ['mountPayment', 'loadTurnstile', 'renderTurnstile']) {
+  for (const fn of [
+    'mountPayment',
+    'loadTurnstile',
+    'renderTurnstile',
+    'createBrowserIdentity',
+  ]) {
     assert.equal(typeof root[fn], 'function', `${name}: ${fn}`);
   }
   assert.match(root.TURNSTILE_SCRIPT_URL, /^https:\/\//, `${name}: url`);
@@ -32,11 +37,13 @@ for (const [name, root, react] of [
     'firePixel',
     'onSecretPage',
     'AdPixelsLoader',
+    'browserSessionAdapter',
   ]) {
     assert.equal(typeof react[fn], 'function', `${name}: ${fn}`);
   }
   // A forwardRef component: an object, not a function.
   assert.equal(typeof react.CheckoutChallenge, 'object', `${name}: challenge`);
+  assert.equal(typeof react.SignInChallenge, 'object', `${name}: sign-in`);
   assert.ok(Array.isArray(react.OPTIONAL_CATEGORIES), `${name}: categories`);
   // Needs no location on the server.
   assert.equal(react.onSecretPage(), false, `${name}: onSecretPage`);
@@ -79,6 +86,7 @@ for (const file of code) {
 
 const allowed = new Set([
   'react',
+  '@konfiqo/client',
   '@konfiqo/client/commerce',
   '@konfiqo/react',
   '@konfiqo/web',

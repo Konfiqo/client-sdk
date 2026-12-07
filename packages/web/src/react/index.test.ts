@@ -3,12 +3,14 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 describe('@konfiqo/web/react', () => {
-  it('exposes the browser components of @konfiqo/storefront-react 0.12.1', async () => {
+  it('exposes the browser components of @konfiqo/storefront-react 0.12.1 and the sign-in parts', async () => {
     const mod = (await import('./index')) as Record<string, unknown>;
     expect(Object.keys(mod).sort()).toEqual(
       [
         'PaymentForm',
         'CheckoutChallenge',
+        'SignInChallenge',
+        'browserSessionAdapter',
         'Content',
         'renderContent',
         'ConsentProvider',

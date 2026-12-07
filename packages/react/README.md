@@ -11,7 +11,7 @@ buyer order status and returns.
 - No browser-only code and no components that render markup: the payment
   form, the checkout challenge, store content, consent, analytics and ad
   pixels are in [`@konfiqo/web/react`](https://github.com/Konfiqo/client-sdk/tree/main/packages/web#readme).
-- No runtime dependencies. Peer dependencies: `@konfiqo/client` `0.13.0`
+- No runtime dependencies. Peer dependencies: `@konfiqo/client` `0.14.0`
   and `react` ≥ 18. Install the client yourself, so your code and this
   package share one copy (`isStorefrontError` also recognises errors from a
   second copy, but one copy keeps the bundle small and `instanceof` exact).
@@ -241,12 +241,40 @@ const { account, status, error, refresh } = useAccount();
 ```
 
 `status` is `loading` until the first read answers, `signedOut` on a 401, and
-`signedIn` with the `Account` otherwise. Sign in / out and saves go through
-`useStorefrontClient().account` (`requestCode`, `signIn`, `signOut`,
-`updateProfile`, `saveAddresses`); call `refresh()` after each. A failure
-other than 401 (network, timeout) sets `error` and keeps the last account.
-The session is an HttpOnly cookie: use a same-origin `baseUrl`. For
+`signedIn` with the `Account` otherwise. Saves go through
+`useStorefrontClient().account` (`updateProfile`, `saveAddresses`); call
+`refresh()` after each. A failure other than 401 (network, timeout) sets
+`error` and keeps the last account. Buyers sign in at the identity service
+(see `useSession()` below), not through this client. In a browser the
+session is an HttpOnly cookie: use a same-origin `baseUrl`. For
 server-side calls forward the buyer's `cookie` (see [`@konfiqo/client` README](https://github.com/Konfiqo/client-sdk/tree/main/packages/client#readme)).
+
+Under a `SessionProvider`, `useAccount()` follows the session: `loading`
+while the session is, `signedOut` without a read when signed out, and a
+fresh read whenever the signed-in buyer (`cid`) changes.
+
+## `SessionProvider` and `useSession()`
+
+```tsx
+<SessionProvider adapter={adapter}>
+  <App />
+</SessionProvider>;
+
+const { status, cid, error, signOut, refresh } = useSession();
+```
+
+`adapter` is a `SessionAdapter`: `whoami()` (the signed-in buyer
+`{ sub, cid }`, or null) and `signOut()`. Create it once. In a browser use
+`browserSessionAdapter(createBrowserIdentity({ clientId }))` from
+`@konfiqo/web` / `@konfiqo/web/react`; in an app, wrap your
+`@konfiqo/client/identity` client and pass the `Session` to the Storefront
+client (`config.session` or your own `client`).
+
+`status` is `loading` until the first `whoami` answers, then `signedIn`
+(with `cid`) or `signedOut`. Call `refresh()` after a sign-in. `signOut()`
+ends the session (and rejects, keeping it, when that fails). A `whoami`
+failure sets `error`; a signed-in session stays signed in on one.
+`useSession()` throws outside a `SessionProvider`.
 
 ## `useOrder(orderId, token, { pollUntilFinal })`
 

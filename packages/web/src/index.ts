@@ -1,5 +1,5 @@
-// Browser helpers: present a checkout's payment and run the Turnstile
-// challenge. Safe to import on the server (nothing runs at import time);
+// Browser helpers: present a checkout's payment, run the Turnstile
+// challenge and sign buyers in (cookie sessions through the `/auth` proxy). Safe to import on the server (nothing runs at import time);
 // the functions themselves need a DOM.
 export { mountPayment } from './payment';
 export type {
@@ -11,6 +11,16 @@ export type {
   RedirectPaymentMount,
   UnsupportedPaymentMount,
 } from './payment';
+export { createBrowserIdentity } from './identity';
+export type {
+  BrowserIdentity,
+  BrowserIdentityCallOptions,
+  BrowserIdentityOptions,
+  BrowserLoginFlow,
+  BrowserLoginStart,
+  BrowserSessionInfo,
+  SignInChallengeInfo,
+} from './identity';
 export {
   TURNSTILE_SCRIPT_URL,
   loadTurnstile,

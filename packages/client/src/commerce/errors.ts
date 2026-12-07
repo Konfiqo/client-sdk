@@ -183,9 +183,7 @@ export type StorefrontApiErrorCode =
   | 'challenge_unavailable'
   | 'too_many_open_orders'
   | 'not_signed_in'
-  | 'invalid_code'
   | 'profile_required'
-  | 'too_many_code_requests'
   | 'invalid_recovery_token'
   | 'cart_not_recoverable'
   // 400: a return line is not of this order, repeats, or asks for more units than are left.
@@ -269,9 +267,7 @@ const API_CODES: ReadonlySet<string> = new Set<StorefrontApiErrorCode>([
   'challenge_unavailable',
   'too_many_open_orders',
   'not_signed_in',
-  'invalid_code',
   'profile_required',
-  'too_many_code_requests',
   'invalid_recovery_token',
   'cart_not_recoverable',
   'invalid_return',

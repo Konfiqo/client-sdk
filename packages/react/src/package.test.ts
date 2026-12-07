@@ -28,6 +28,8 @@ describe('exports', () => {
       'isDeadCartError',
       'defaultCartStorage',
       'useAccount',
+      'SessionProvider',
+      'useSession',
       'useCheckout',
       'useOrder',
       'isOrderSettled',
@@ -66,9 +68,9 @@ describe('exports', () => {
 });
 
 describe('package.json', () => {
-  it('is @konfiqo/react 0.13.0 and ships only dist, README and LICENSE', () => {
+  it('is @konfiqo/react 0.14.0 and ships only dist, README and LICENSE', () => {
     expect(pkg.name).toBe('@konfiqo/react');
-    expect(pkg.version).toBe('0.13.0');
+    expect(pkg.version).toBe('0.14.0');
     expect(pkg.files).toEqual(['dist', 'README.md', 'LICENSE']);
   });
 
@@ -77,7 +79,7 @@ describe('package.json', () => {
   });
 
   it('takes @konfiqo/client as an exact peer, so app and package share one copy', () => {
-    expect(pkg.peerDependencies?.['@konfiqo/client']).toBe('0.13.0');
+    expect(pkg.peerDependencies?.['@konfiqo/client']).toBe('0.14.0');
     expect(Object.keys(pkg.peerDependencies ?? {}).sort()).toEqual([
       '@konfiqo/client',
       'react',

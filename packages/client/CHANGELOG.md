@@ -1,6 +1,45 @@
 # Changelog
 
-## Unreleased
+## 0.14.0
+
+Buyers sign in at the store's customer identity service instead of
+commerce. **Breaking**: the commerce email-code sign-in is removed (the API
+no longer has its routes or the `konfiqo_session` cookie).
+
+- Removed: `account.requestCode`, `account.signIn` and `account.signOut` of
+  the Storefront client, the types `AccountSession` and
+  `RequestCodeOptions`, and the error codes `invalid_code` and
+  `too_many_code_requests` (they belong to the identity service now, as
+  `IdentityError` codes).
+- `createStorefrontClient` takes `session` (a `Session`): the `account`
+  calls and `carts.checkout` then carry `Authorization: DPoP` and a `DPoP`
+  proof, and a 401 `not_signed_in` is retried once after a refresh. In a
+  browser leave it out: the identity cookie `__Host-sid` (set through the
+  store's same-origin `/auth` proxy) signs the buyer in.
+- `carts.checkout` from a signed-in buyer orders with their verified email
+  and links the order to their account; a credential that does not verify
+  is 401 `not_signed_in`.
+- `Store.identity` (`StoreIdentity`: `{ issuer, clientId }`, or null): the
+  store's identity service and web client id.
+- `Account.email` is `string | null` (null for a buyer who signed in with a
+  phone number and has no email at the store).
+
+Migration:
+
+- Browser: replace `account.requestCode` / `signIn` / `signOut` with
+  `createBrowserIdentity({ clientId: store.identity.clientId })` of
+  `@konfiqo/web` (`start`, `requestCode(flow, email, turnstileToken)`,
+  `verifyCode`, `whoami`, `signOut`), render the flow's challenge with
+  `<SignInChallenge>` of `@konfiqo/web/react`, and keep calling
+  `account.get()` and the other account routes as before.
+- App or other native caller: sign in with `@konfiqo/client/identity`
+  (`createIdentityClient` over a `createSession`), then pass the session to
+  `createStorefrontClient({ ..., session })`.
+- Server rendering: forward the `__Host-sid` cookie with the `cookie` call
+  option (it was `konfiqo_session`).
+- Handle `email === null` on `Account`.
+
+### Also in 0.14.0 (end-user sessions)
 
 - New end-user session in the `@konfiqo/client` root: `createSession`
   (DPoP-bound tokens, `authorize`, single-flight `refresh` with rotation,

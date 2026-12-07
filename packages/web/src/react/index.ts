@@ -1,7 +1,7 @@
 'use client';
 
-// Browser components for React: payment, checkout challenge, store
-// content, cookie consent, analytics and ad pixels. Every export is a hook
+// Browser components for React: payment, checkout and sign-in
+// challenges, the browser session adapter, store content, cookie consent, analytics and ad pixels. Every export is a hook
 // or a client component (React Server Components / Next.js App Router).
 export { PaymentForm } from './payment-form';
 export type { PaymentFormProps } from './payment-form';
@@ -10,6 +10,12 @@ export type {
   CheckoutChallengeHandle,
   CheckoutChallengeProps,
 } from './checkout-challenge';
+export { SignInChallenge } from './sign-in-challenge';
+export type {
+  SignInChallengeHandle,
+  SignInChallengeProps,
+} from './sign-in-challenge';
+export { browserSessionAdapter } from './browser-session';
 export { Content, renderContent } from './content';
 export type { ContentComponents, ContentProps } from './content';
 export { ConsentProvider, useConsent } from './consent-provider';

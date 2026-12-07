@@ -79,8 +79,11 @@ To release, bump the version in all three packages (and `SDK_VERSION` in
 git tag vX.Y.Z && git push origin vX.Y.Z
 ```
 
-If a later package fails after an earlier one published, bump the patch
-version of all three and tag again; never republish an existing version.
+Only stable `vX.Y.Z` tags publish; the workflow refuses prerelease tags such
+as `v0.14.0-rc.1`. Each publish step first checks the registry and skips a
+package whose version already exists, so if a later package fails after an
+earlier one published, fix the cause and re-run the failed workflow; the
+already-published packages are skipped. Never republish an existing version.
 
 ## License
 

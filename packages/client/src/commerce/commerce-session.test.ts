@@ -207,4 +207,39 @@ describe('store.get', () => {
     const without = await setup(() => json({ name: 'S' }));
     expect((await without.client.store.get()).identity).toBeNull();
   });
+
+  it('normalizes the issuer to an https origin', async () => {
+    const get = async (issuer: unknown) =>
+      (
+        await (
+          await setup(() =>
+            json({ name: 'S', identity: { issuer, clientId: 'c' } }),
+          )
+        ).client.store.get()
+      ).identity;
+    expect((await get('id.acme.example'))?.issuer).toBe(ISSUER);
+    expect((await get(ISSUER))?.issuer).toBe(ISSUER);
+    expect(await get('http://id.acme.example')).toBeNull();
+    expect(await get('id.acme.example/path')).toBeNull();
+    expect(await get('https://id.acme.example/path')).toBeNull();
+    expect(await get('not a host')).toBeNull();
+    expect(await get('')).toBeNull();
+  });
+
+  it('serves an issuer createSession accepts', async () => {
+    const { client } = await setup(() =>
+      json({
+        name: 'S',
+        identity: { issuer: 'id.acme.example', clientId: 'c' },
+      }),
+    );
+    const identity = (await client.store.get()).identity!;
+    const session = createSession({
+      issuer: identity.issuer,
+      clientId: identity.clientId,
+      tokenStore: memoryTokenStore(),
+      dpop: await webCryptoDpopSigner(),
+    });
+    expect(session.issuer).toBe(ISSUER);
+  });
 });

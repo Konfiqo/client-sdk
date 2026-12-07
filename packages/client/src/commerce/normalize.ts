@@ -171,16 +171,46 @@ export function normalizeAgreements(a: CartAgreements): CartAgreements {
   return { ...a, quote };
 }
 
+/**
+ * The issuer as an https origin: commerce serves a bare host
+ * (`id.acme.example`), which becomes `https://id.acme.example`; an https
+ * origin stays; anything else (http, a path, an invalid host) is null.
+ */
+function issuerOriginOf(v: string): string | null {
+  const raw = v.trim();
+  const candidate = /^[a-z][a-z0-9+.-]*:\/\//i.test(raw)
+    ? raw
+    : `https://${raw}`;
+  let url: URL;
+  try {
+    url = new URL(candidate);
+  } catch {
+    return null;
+  }
+  if (
+    url.protocol !== 'https:' ||
+    url.pathname !== '/' ||
+    url.search !== '' ||
+    url.hash !== '' ||
+    url.username !== '' ||
+    url.password !== '' ||
+    candidate.endsWith('/') !== /\/$/.test(raw) ||
+    raw.includes('?') ||
+    raw.includes('#')
+  ) {
+    return null;
+  }
+  return url.origin;
+}
+
 /** `Store.identity` as served, or null (absent, or not the expected shape). */
 function identityOf(v: unknown): StoreIdentity | null {
   const i = v as Partial<StoreIdentity> | null | undefined;
-  return i &&
-    typeof i.issuer === 'string' &&
-    i.issuer &&
-    typeof i.clientId === 'string' &&
-    i.clientId
-    ? { issuer: i.issuer, clientId: i.clientId }
-    : null;
+  if (!i || typeof i.issuer !== 'string' || typeof i.clientId !== 'string') {
+    return null;
+  }
+  const issuer = issuerOriginOf(i.issuer);
+  return issuer && i.clientId ? { issuer, clientId: i.clientId } : null;
 }
 
 /**

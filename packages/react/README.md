@@ -11,7 +11,7 @@ buyer order status and returns.
 - No browser-only code and no components that render markup: the payment
   form, the checkout challenge, store content, consent, analytics and ad
   pixels are in [`@konfiqo/web/react`](https://github.com/Konfiqo/client-sdk/tree/main/packages/web#readme).
-- No runtime dependencies. Peer dependencies: `@konfiqo/client` `0.14.0`
+- No runtime dependencies. Peer dependencies: `@konfiqo/client` `0.15.0`
   and `react` ≥ 18. Install the client yourself, so your code and this
   package share one copy (`isStorefrontError` also recognises errors from a
   second copy, but one copy keeps the bundle small and `instanceof` exact).
@@ -111,8 +111,8 @@ const {
   setShippingOption, // (optionId) => Promise<Cart>
   applyCode, // (code) => Promise<Cart>. One coupon code per cart; refused: coupon_invalid
   removeCode, // () => Promise<Cart>
-  applyGiftCard, // (code) => Promise<Cart>. One gift card per cart; refused: gift_card_invalid
-  removeGiftCard, // () => Promise<Cart>
+  applyGiftCard, // (code) => Promise<Cart>. Up to 5 per cart, paid in order; refused: gift_card_invalid
+  removeGiftCard, // (cardId?) => Promise<Cart>; one card by its id in cart.giftCards, or all
   shippingOptions, // (options?) => Promise<ShippingOptionList>, { items: [] } without a cart
   refresh, // () => Promise<void>. Reads the cart again
   reset, // () => void. Forgets the cart (e.g. after its order is paid)

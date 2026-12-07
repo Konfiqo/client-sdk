@@ -36,13 +36,17 @@ export interface UseCartResult extends CartSnapshot {
   /** Removes the cart's coupon code. */
   removeCode(): Promise<Cart>;
   /**
-   * Enters a gift card code (one per cart). Rejects with `gift_card_invalid`
-   * (`details.reason` `unknown`, `expired`, `empty` or `inactive`) and keeps
-   * the cart as it was.
+   * Enters a gift card code (up to 5 per cart; they pay in the order
+   * entered). Rejects with `gift_card_invalid` (`details.reason` `unknown`,
+   * `expired`, `empty`, `inactive` or `too_many`) and keeps the cart as it
+   * was.
    */
   applyGiftCard(code: string): Promise<Cart>;
-  /** Removes the cart's gift card. */
-  removeGiftCard(): Promise<Cart>;
+  /**
+   * Removes one gift card (its `id` from `cart.giftCards`), or every card
+   * without it.
+   */
+  removeGiftCard(cardId?: string): Promise<Cart>;
   /** The shipping options of the cart (`{ items: [] }` without a cart). */
   shippingOptions(options?: RequestOptions): Promise<ShippingOptionList>;
   /** Reads the cart again (a cart whose payment failed comes back `open`). */

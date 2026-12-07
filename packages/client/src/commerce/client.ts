@@ -261,20 +261,28 @@ export interface StorefrontClient {
     /** `DELETE /v1/carts/:id/coupon`: removes the cart's code. */
     removeCode(cartId: string, options?: RequestOptions): Promise<Cart>;
     /**
-     * `PUT /v1/carts/:id/gift-card`: enters a gift card code on the cart
-     * (one per cart: a second replaces the first) and answers the cart with
-     * the card's share (`giftCardMinor`, `amountDueMinor`, `giftCardLast4`).
-     * Rejects `gift_card_invalid` (422, `details.reason`: `unknown`,
-     * `expired`, `empty` or `inactive`); the cart keeps its previous card
-     * then.
+     * `PUT /v1/carts/:id/gift-card`: enters a gift card code on the cart,
+     * after the cards already on it (up to 5; they pay in the order entered,
+     * each up to what is left of the total) and answers the cart with the
+     * cards' shares (`giftCards`, `giftCardMinor`, `amountDueMinor`). The same
+     * card entered again keeps its place. Rejects `gift_card_invalid` (422,
+     * `details.reason`: `unknown`, `expired`, `empty`, `inactive` or
+     * `too_many`); the cart keeps its cards then.
      */
     applyGiftCard(
       cartId: string,
       code: string,
       options?: RequestOptions,
     ): Promise<Cart>;
-    /** `DELETE /v1/carts/:id/gift-card`: removes the cart's gift card. */
-    removeGiftCard(cartId: string, options?: RequestOptions): Promise<Cart>;
+    /**
+     * Removes one gift card from the cart (`cardId`, from `cart.giftCards`),
+     * or every card without it (`DELETE /v1/carts/:id/gift-card[/:cardId]`).
+     */
+    removeGiftCard(
+      cartId: string,
+      cardId?: string | RequestOptions,
+      options?: RequestOptions,
+    ): Promise<Cart>;
     /** `PUT /v1/carts/:id/customer`: sets the buyer. */
     setCustomer(
       cartId: string,
@@ -633,8 +641,20 @@ export function createStorefrontClient(
         cartRequest('DELETE', () => `${cart(cartId)}/coupon`, undefined, o),
       applyGiftCard: (cartId, code, o) =>
         cartRequest('PUT', () => `${cart(cartId)}/gift-card`, { code }, o),
-      removeGiftCard: (cartId, o) =>
-        cartRequest('DELETE', () => `${cart(cartId)}/gift-card`, undefined, o),
+      removeGiftCard: (cartId, cardId, o) => {
+        // `removeGiftCard(cartId, options)` (before several cards) still works.
+        const id = typeof cardId === 'string' ? cardId : undefined;
+        const opts = typeof cardId === 'object' ? cardId : o;
+        return cartRequest(
+          'DELETE',
+          () =>
+            id
+              ? `${cart(cartId)}/gift-card/${encodeURIComponent(id)}`
+              : `${cart(cartId)}/gift-card`,
+          undefined,
+          opts,
+        );
+      },
       setCustomer: (cartId, input, o) =>
         cartRequest('PUT', () => `${cart(cartId)}/customer`, input, o),
       setAddress: (cartId, input, o) =>

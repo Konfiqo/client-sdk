@@ -7,6 +7,7 @@ import type {
   CartLine,
   CouponReason,
   GiftCardReason,
+  GiftCardShare,
   Order,
   PendingCampaign,
   Store,
@@ -44,12 +45,36 @@ const GIFT_CARD_REASONS: ReadonlySet<string> = new Set<GiftCardReason>([
   'expired',
   'empty',
   'inactive',
+  'too_many',
 ]);
 
 export function normalizeGiftCardReason(v: unknown): GiftCardReason | null {
   return typeof v === 'string' && GIFT_CARD_REASONS.has(v)
     ? (v as GiftCardReason)
     : null;
+}
+
+/**
+ * The cards of a `giftCards` array (entries that are not a card are
+ * dropped); an API without it has at most one card, read from
+ * `giftCardLast4` and `giftCardMinor` with an empty id.
+ */
+function normalizeGiftCards(r: Record<string, unknown>): GiftCardShare[] {
+  if (Array.isArray(r.giftCards)) {
+    return r.giftCards.flatMap((c) => {
+      if (
+        !isObject(c) ||
+        typeof c.id !== 'string' ||
+        typeof c.last4 !== 'string'
+      ) {
+        return [];
+      }
+      return [{ id: c.id, last4: c.last4, amountMinor: num(c.amountMinor) }];
+    });
+  }
+  return typeof r.giftCardLast4 === 'string' && r.giftCardLast4 !== ''
+    ? [{ id: '', last4: r.giftCardLast4, amountMinor: num(r.giftCardMinor) }]
+    : [];
 }
 
 /** The gift card share of a total: absent fields read as no card. */
@@ -60,13 +85,25 @@ export function normalizeGiftCard(
   giftCardMinor: number;
   amountDueMinor: number;
   giftCardLast4: string | null;
+  giftCards: GiftCardShare[];
 } {
   return {
     giftCardMinor: num(r.giftCardMinor),
     amountDueMinor:
       typeof r.amountDueMinor === 'number' ? r.amountDueMinor : totalMinor,
     giftCardLast4: typeof r.giftCardLast4 === 'string' ? r.giftCardLast4 : null,
+    giftCards: normalizeGiftCards(r),
   };
+}
+
+/** The last four characters of every card an order was paid with. */
+export function normalizeGiftCardLast4s(r: Record<string, unknown>): string[] {
+  if (Array.isArray(r.giftCardLast4s)) {
+    return r.giftCardLast4s.filter((v): v is string => typeof v === 'string');
+  }
+  return typeof r.giftCardLast4 === 'string' && r.giftCardLast4 !== ''
+    ? [r.giftCardLast4]
+    : [];
 }
 
 export function normalizeCampaigns(v: unknown): AppliedCampaign[] {
@@ -143,6 +180,7 @@ export function normalizeOrder(o: Order): Order {
     pricesIncludeTax: r.pricesIncludeTax !== false,
     appliedCampaigns: normalizeCampaigns(r.appliedCampaigns),
     ...normalizeGiftCard(r, num(r.totalMinor)),
+    giftCardLast4s: normalizeGiftCardLast4s(r),
     lines: (Array.isArray(r.lines) ? r.lines : []).map((l) => ({
       ...(l as object),
       discountMinor: num((l as Record<string, unknown>).discountMinor),

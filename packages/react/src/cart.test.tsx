@@ -663,6 +663,7 @@ describe('useCart', () => {
       giftCardMinor: 1000,
       amountDueMinor: 1500,
       giftCardLast4: 'K7M2',
+      giftCards: [{ id: 'g1', last4: 'K7M2', amountMinor: 1000 }],
     });
     client.carts.get.mockResolvedValue(makeCart('c1'));
     client.carts.applyGiftCard.mockResolvedValue(applied);
@@ -682,8 +683,38 @@ describe('useCart', () => {
     await act(async () => {
       await result.current.removeGiftCard();
     });
-    expect(client.carts.removeGiftCard).toHaveBeenCalledWith('c1');
+    expect(client.carts.removeGiftCard).toHaveBeenCalledWith('c1', undefined);
     expect(result.current.cart?.giftCardLast4).toBeNull();
+  });
+
+  it('removeGiftCard(id) takes one card off and replaces the cart', async () => {
+    const client = mockClient();
+    const two = makeCart('c1', {
+      giftCardMinor: 2000,
+      amountDueMinor: 500,
+      giftCardLast4: 'K7M2',
+      giftCards: [
+        { id: 'g1', last4: 'K7M2', amountMinor: 1000 },
+        { id: 'g2', last4: 'ABCD', amountMinor: 1000 },
+      ],
+    });
+    const left = makeCart('c1', {
+      giftCardMinor: 1000,
+      amountDueMinor: 1500,
+      giftCardLast4: 'ABCD',
+      giftCards: [{ id: 'g2', last4: 'ABCD', amountMinor: 1000 }],
+    });
+    client.carts.get.mockResolvedValue(two);
+    client.carts.removeGiftCard.mockResolvedValue(left);
+    const { result } = renderHook(() => useCart(), {
+      wrapper: wrapper(client, memoryStorage({ [KEY]: 'c1' })),
+    });
+    await waitFor(() => expect(result.current.cart?.id).toBe('c1'));
+    await act(async () => {
+      await result.current.removeGiftCard('g1');
+    });
+    expect(client.carts.removeGiftCard).toHaveBeenCalledWith('c1', 'g1');
+    expect(result.current.cart).toBe(left);
   });
 
   it('applyGiftCard surfaces gift_card_invalid and keeps the cart', async () => {

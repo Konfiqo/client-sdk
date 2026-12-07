@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.15.0
+
+Several gift cards on one cart (up to 5, paying in the order entered). Needs
+the commerce service with multi-card checkout; against an older API the
+fields below are derived from the single card, so nothing breaks.
+
+- `Cart`, `AgreementsQuote` and the `cart_changed` details gain `giftCards`
+  (`GiftCardShare[]`: `{ id, last4, amountMinor }`, each card's share).
+  `giftCardMinor` is what all cards pay together and `giftCardLast4` the first
+  card's, as before.
+- `Order` gains `giftCardLast4s`, the last four characters of every card used.
+- `carts.removeGiftCard(cartId, cardId?, options?)` removes one card by id, or
+  every card without it. `removeGiftCard(cartId, options)` still works.
+- `GiftCardReason` gains `too_many` (`carts.applyGiftCard` on a cart that
+  holds 5 cards). `carts.applyGiftCard` now adds a card instead of replacing
+  the first.
+- New type `GiftCardShare`.
+
 ## 0.14.0
 
 Buyers sign in at the store's customer identity service instead of

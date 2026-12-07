@@ -21,6 +21,7 @@ const order = (patch: Partial<Order> = {}): Order => ({
   giftCardMinor: 0,
   amountDueMinor: 1000,
   giftCardLast4: null,
+  giftCardLast4s: [],
   placedAt: null,
   shippingAddress: null,
   billingAddress: null,

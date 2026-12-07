@@ -4,6 +4,7 @@ import type {
   CartLine,
   CouponReason,
   GiftCardReason,
+  GiftCardShare,
   PendingCampaign,
   ReturnBlock,
   ShippingOption,
@@ -11,6 +12,7 @@ import type {
 import {
   normalizeCampaigns,
   normalizeCartLine,
+  normalizeGiftCard,
   normalizeGiftCardReason,
   normalizePending,
   normalizeReason,
@@ -87,7 +89,9 @@ export interface StorefrontErrorDetailsMap {
     giftCardMinor: number;
     /** `totalMinor - giftCardMinor` (`totalMinor` when absent). */
     amountDueMinor: number;
-    /** Why the cart's gift card no longer pays, or null. */
+    /** Every gift card on the cart with the share it pays now (`[]` when absent). */
+    giftCards: GiftCardShare[];
+    /** Why the first gift card that no longer pays does not, or null. */
     giftCardReason: GiftCardReason | null;
   };
   /**
@@ -98,7 +102,8 @@ export interface StorefrontErrorDetailsMap {
   coupon_invalid: { reason: 'unknown' | 'used_up' };
   /**
    * `carts.applyGiftCard` refused the code (422): `unknown`, `expired`,
-   * `empty` (balance 0) or `inactive`. Let the buyer try another code.
+   * `empty` (balance 0), `inactive` or `too_many` (the cart holds 5 cards
+   * already). Let the buyer try another code.
    */
   gift_card_invalid: { reason: GiftCardReason };
   /**
@@ -439,6 +444,7 @@ function apiError(
           typeof b.amountDueMinor === 'number'
             ? b.amountDueMinor
             : n(b.totalMinor),
+        giftCards: normalizeGiftCard(b, n(b.totalMinor)).giftCards,
         giftCardReason: normalizeGiftCardReason(b.giftCardReason),
       });
     case 'coupon_invalid':

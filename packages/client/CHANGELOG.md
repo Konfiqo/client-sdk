@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+- New end-user session in the `@konfiqo/client` root: `createSession`
+  (DPoP-bound tokens, `authorize`, single-flight `refresh` with rotation,
+  `signedIn`, `clear`), `memoryTokenStore`, `webCryptoDpopSigner` (ES256,
+  non-extractable WebCrypto key), `createDpopProof`, `REFRESH_LEEWAY_MS` and
+  `IdentityError`.
+- New entry `@konfiqo/client/identity`: `createIdentityClient` with
+  `startLogin`, `requestCode`, `verifyCode`, `signOut`, `userinfo`,
+  `startSettings` and `submitSettings` (api flows of the customer identity
+  service).
+- `createTransport` takes `auth` (a `TransportAuth`, such as a `Session`):
+  every request is signed, and a 401 is retried once after a refresh. A
+  refresh identity refuses clears the tokens and throws `IdentityError`
+  `session_expired`. New `TransportFlags.form` sends a form-encoded body.
+
 ## 0.13.0
 
 First release as `@konfiqo/client`, which replaces `@konfiqo/storefront-sdk`

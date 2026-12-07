@@ -23,10 +23,11 @@ describe('package.json', () => {
     expect(pkg.dependencies).toBeUndefined();
   });
 
-  it('exports exactly the root, /commerce and package.json', () => {
+  it('exports exactly the root, /commerce, /identity and package.json', () => {
     expect(Object.keys(pkg.exports ?? {}).sort()).toEqual([
       '.',
       './commerce',
+      './identity',
       './package.json',
     ]);
   });

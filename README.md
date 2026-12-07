@@ -3,11 +3,11 @@
 Client packages for building on the Konfiqo APIs, starting with
 storefronts on Konfiqo commerce.
 
-| Package           | npm               | Entries                        | What it is                                                                                                      |
-| ----------------- | ----------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| `packages/client` | `@konfiqo/client` | `@konfiqo/client`, `/commerce` | Platform-neutral typed clients (browser, Node ≥ 20, workers, server components, React Native). No dependencies. |
-| `packages/react`  | `@konfiqo/react`  | `@konfiqo/react`               | Provider and hooks for React, on `@konfiqo/client`. No browser-only code.                                       |
-| `packages/web`    | `@konfiqo/web`    | `@konfiqo/web`, `/react`       | Browser parts: payment, the Turnstile checkout challenge, and React components (content, consent, pixels).      |
+| Package           | npm               | Entries                                     | What it is                                                                                                      |
+| ----------------- | ----------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `packages/client` | `@konfiqo/client` | `@konfiqo/client`, `/commerce`, `/identity` | Platform-neutral typed clients (browser, Node ≥ 20, workers, server components, React Native). No dependencies. |
+| `packages/react`  | `@konfiqo/react`  | `@konfiqo/react`                            | Provider and hooks for React, on `@konfiqo/client`. No browser-only code.                                       |
+| `packages/web`    | `@konfiqo/web`    | `@konfiqo/web`, `/react`                    | Browser parts: payment, the Turnstile checkout challenge, and React components (content, consent, pixels).      |
 
 Start with the [`@konfiqo/client` README](packages/client/README.md), which
 includes [building your own storefront](packages/client/README.md#build-your-own-storefront)

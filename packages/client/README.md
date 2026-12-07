@@ -7,7 +7,9 @@ Components and React Native alike.
 - ESM + CJS + `.d.ts`. Zero runtime dependencies. TypeScript ≥ 5.0 for the
   types.
 - No `"use client"` directive on any entry: server components may import it.
-- No retries, no caching, no global state: one function call = one request.
+- No caching, no global state: one function call = one request. The one
+  retry is a request refused with 401 under a signed-in `Session`, sent
+  again once after the session refreshed.
 
 ```bash
 npm install @konfiqo/client
@@ -18,7 +20,8 @@ npm install @konfiqo/client
 | Entry                      | What it is                                                                                                                                                          |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `@konfiqo/client/commerce` | The Storefront API client (`createStorefrontClient`): catalog, carts, checkout, buyer order status and accounts, `StorefrontError`, models, money, cart-id storage. |
-| `@konfiqo/client`          | `SDK_VERSION`, `DEFAULT_TIMEOUT_MS`, the base error `KonfiqoError` and the request core (`createTransport`) the areas are built on.                                 |
+| `@konfiqo/client/identity` | End-user sign-in against the customer identity service (`createIdentityClient`): code sign-in, sign-out, userinfo, account settings, `IdentityError`.               |
+| `@konfiqo/client`          | `SDK_VERSION`, `DEFAULT_TIMEOUT_MS`, the base error `KonfiqoError`, the request core (`createTransport`) and the end-user session (`createSession`, DPoP, tokens).  |
 
 Browser-only helpers (presenting payment, the checkout challenge) are in
 [`@konfiqo/web`](https://github.com/Konfiqo/client-sdk/tree/main/packages/web#readme); the provider and hooks are in
@@ -834,6 +837,69 @@ ad-pixel loader that use them.
 11. **Errors.** Map every code in the [table](#api-error-codes) to copy in
     your languages; never show `message` to buyers.
 
+## End-user sessions and sign-in
+
+A native app (or a server acting for one) signs a customer in with a code
+and keeps a `Session`: DPoP-bound tokens (RFC 9449) and the key they are
+bound to. The session signs every request (`Authorization: DPoP <token>`
+plus a `DPoP` proof) and refreshes the tokens when they expire.
+
+```ts
+import {
+  createSession,
+  memoryTokenStore,
+  webCryptoDpopSigner,
+} from '@konfiqo/client';
+import { createIdentityClient } from '@konfiqo/client/identity';
+
+const session = createSession({
+  issuer: 'https://id.acme.example', // the identity issuer origin
+  clientId: 'acme-app', // a native client of that issuer
+  tokenStore: memoryTokenStore(), // use secure storage in an app
+  dpop: await webCryptoDpopSigner(),
+});
+const identity = createIdentityClient({
+  issuer: 'https://id.acme.example',
+  clientId: 'acme-app',
+  session,
+});
+
+const flow = await identity.startLogin();
+await identity.requestCode(flow, 'buyer@acme.example'); // or a phone number
+const { registered } = await identity.verifyCode(flow, '123456');
+await identity.userinfo(); // { sub, email, email_verified, … }
+await identity.signOut(); // revokes the refresh token, clears the store
+```
+
+- **Keys.** `webCryptoDpopSigner()` makes an ES256 (P-256) key pair whose
+  private key is not extractable. Tokens only work with the key they were
+  issued for: keep `signer.keyPair` (a `CryptoKeyPair`, storable as is in
+  IndexedDB) next to the tokens, and pass it back,
+  `webCryptoDpopSigner(keyPair)`, after a restart.
+- **Token store.** `TokenStore` is `get` / `set` / `clear` of `Tokens`
+  (`accessToken`, `refreshToken`, `expiresAt` in Unix milliseconds).
+  `memoryTokenStore()` keeps them in memory only.
+- **Signing other requests.** `session.authorize({method, url})` answers the
+  `authorization` and `dpop` headers for one request (`{}` when signed out),
+  refreshing an access token that expires within 30 s first. Give the
+  session as `auth` to `createTransport` and every request is signed; a
+  request answered 401 is sent again once after `session.refresh()`.
+- **Refresh.** `session.refresh()` rotates the refresh token
+  (`POST /oauth2/token`); concurrent calls share one request. When identity
+  refuses it, the tokens are cleared and it throws `IdentityError`
+  `session_expired`: sign in again. When identity cannot be reached, the
+  tokens are kept (`network_error`, `timeout`).
+- **Settings.** `identity.startSettings()` and
+  `identity.submitSettings(flow, step)` change an email or phone, re-verify
+  or delete the account (`{method: 'delete_account', code}` also clears the
+  tokens).
+- **Errors.** Every failure is an `IdentityError` (a `KonfiqoError`) with
+  `code` (the identity `error` code, such as `invalid_code`,
+  `flow_not_found` or `too_many_code_requests`, or one of the SDK's:
+  `session_expired`, `not_signed_in`, `http_error`, `invalid_response`,
+  `network_error`, `timeout`, `aborted`) and `status` (`0` without a
+  response).
+
 ## The `@konfiqo/client` root
 
 ```ts
@@ -856,7 +922,15 @@ import {
   `TypeError` when `timeoutMs` is not a positive finite number. Its types
   are `Transport`, `TransportOptions`, `TransportCallOptions`,
   `TransportFlags`, `TransportErrors` and `TransportMethod`. Storefront
-  code needs `createStorefrontClient`, not this.
+  code needs `createStorefrontClient`, not this. With `auth` (a
+  `TransportAuth`, such as a `Session`) it signs every request and retries
+  a 401 once after a refresh.
+- `createSession`, `memoryTokenStore`, `webCryptoDpopSigner`,
+  `createDpopProof`, `REFRESH_LEEWAY_MS` and `IdentityError`: the end-user
+  session (see [above](#end-user-sessions-and-sign-in)), with the types
+  `Session`, `SessionOptions`, `Tokens`, `TokenStore`, `DpopSigner`,
+  `WebCryptoDpopSigner`, `DpopRequest`, `TransportAuth`,
+  `IdentityClientErrorCode` and `IdentityApiErrorCode`.
 
 ## License
 

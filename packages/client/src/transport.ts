@@ -23,6 +23,30 @@ export interface TransportFlags {
   credentials?: boolean;
   /** Accepts an empty 2xx body and resolves `undefined`. */
   emptyOk?: boolean;
+  /**
+   * Sends `body` (a record of strings) as
+   * `application/x-www-form-urlencoded` instead of JSON.
+   */
+  form?: boolean;
+}
+
+/**
+ * Signs requests for an end user (a `Session` of `@konfiqo/client` is one).
+ * The transport asks for headers before each attempt and, when a request
+ * that carried an `authorization` header is answered 401, refreshes once
+ * and sends it again with new headers.
+ */
+export interface TransportAuth {
+  /** Headers for one attempt; `{}` when signed out. */
+  authorize(req: {
+    method: string;
+    url: string;
+  }): Promise<Record<string, string>>;
+  /**
+   * Refreshes the tokens after `rejectedAccessToken` was refused. Throws a
+   * {@link KonfiqoError} when the session cannot be refreshed.
+   */
+  refresh(rejectedAccessToken?: string): Promise<void>;
 }
 
 /**
@@ -53,6 +77,11 @@ export interface TransportOptions {
   headers?: Record<string, string>;
   /** The area's error builders. */
   errors: TransportErrors;
+  /**
+   * Signs every request for an end user and retries a 401 once after a
+   * refresh (see {@link TransportAuth}).
+   */
+  auth?: TransportAuth;
 }
 
 /** The request core an API area client is built on. */
@@ -88,7 +117,8 @@ export function isBrowserLike(): boolean {
 /**
  * Creates the request core of an API client: base headers, a per-request
  * timeout raced against the fetch and the body read, caller abort, and
- * JSON parsing. No retries, no caching.
+ * JSON parsing. No caching; the only retry is one after a session refresh
+ * (`auth`).
  *
  * @throws TypeError when `timeoutMs` is not a positive finite number.
  */
@@ -111,6 +141,42 @@ export function createTransport(options: TransportOptions): Transport {
     const url = `${baseUrl}${path()}`;
     const callerSignal = callOptions?.signal;
     if (callerSignal?.aborted) throw errors.aborted(callerSignal);
+    const auth = options.auth;
+    for (let attempt = 0; ; attempt++) {
+      const authHeaders = auth ? await auth.authorize({ method, url }) : {};
+      const sent = authHeaders.authorization;
+      const res = await send<T>(
+        method,
+        url,
+        body,
+        callOptions,
+        {
+          ...extraHeaders,
+          ...authHeaders,
+        },
+        flags,
+      );
+      if (res.retry === undefined) return res.value;
+      if (!auth || sent === undefined || attempt > 0) throw res.retry;
+      // Refused once: refresh (single flight) and send again.
+      await auth.refresh(sent.replace(/^DPoP /i, ''));
+    }
+  }
+
+  /**
+   * One attempt. A 401 comes back as `retry` (the area error to throw if
+   * it is not retried); every other outcome resolves `value` or throws.
+   */
+  async function send<T>(
+    method: TransportMethod,
+    url: string,
+    body: unknown,
+    callOptions: TransportCallOptions | undefined,
+    extraHeaders: Record<string, string>,
+    flags: TransportFlags,
+  ): Promise<{ value: T; retry?: undefined } | { retry: KonfiqoError }> {
+    const callerSignal = callOptions?.signal;
+    if (callerSignal?.aborted) throw errors.aborted(callerSignal);
     // Resolved per call (not at construction) so a polyfilled global works.
     // Called detached: a browser `fetch` must not be invoked on another `this`.
     const doFetch = options.fetch ?? globalThis.fetch;
@@ -121,7 +187,12 @@ export function createTransport(options: TransportOptions): Transport {
     if (callOptions?.cookie) headers.cookie = callOptions.cookie;
     const init: RequestInit = { method, headers };
     if (flags.credentials) init.credentials = 'include';
-    if (body !== undefined) {
+    if (body !== undefined && flags.form) {
+      headers['content-type'] = 'application/x-www-form-urlencoded';
+      init.body = new URLSearchParams(
+        body as Record<string, string>,
+      ).toString();
+    } else if (body !== undefined) {
       headers['content-type'] = 'application/json';
       init.body = JSON.stringify(body);
     }
@@ -166,10 +237,15 @@ export function createTransport(options: TransportOptions): Transport {
           parsed = undefined;
         }
       }
+      if (res.status === 401) {
+        return { retry: errors.response(res.status, parsed, res.headers) };
+      }
       if (!res.ok) throw errors.response(res.status, parsed, res.headers);
-      if (!isJson && flags.emptyOk && text === '') return undefined as T;
+      if (!isJson && flags.emptyOk && text === '') {
+        return { value: undefined as T };
+      }
       if (!isJson) throw errors.invalidResponse(res.status);
-      return parsed as T;
+      return { value: parsed as T };
     } finally {
       clearTimeout(timer);
       callerSignal?.removeEventListener('abort', onCallerAbort);

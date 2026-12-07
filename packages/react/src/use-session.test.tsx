@@ -5,6 +5,7 @@ import type { Account, StorefrontClient } from '@konfiqo/client/commerce';
 import { StorefrontProvider } from './provider';
 import { useAccount } from './use-account';
 import {
+  SESSION_RETRY_MS,
   SessionProvider,
   useSession,
   type SessionAdapter,
@@ -102,14 +103,49 @@ describe('useSession', () => {
     expect(result.current.error?.message).toBe('offline');
   });
 
-  it('a failed first whoami is signedOut with the error', async () => {
-    const adapter = fakeAdapter(null);
-    adapter.whoami.mockRejectedValueOnce(new Error('offline'));
-    const { result } = renderHook(() => useSession(), {
-      wrapper: sessionWrapper(adapter),
-    });
-    await waitFor(() => expect(result.current.status).toBe('signedOut'));
-    expect(result.current.error?.message).toBe('offline');
+  it('a failed first whoami stays loading with the error, then retries once', async () => {
+    vi.useFakeTimers();
+    try {
+      const adapter = fakeAdapter(who);
+      adapter.whoami.mockRejectedValueOnce(new Error('offline'));
+      const { result } = renderHook(() => useSession(), {
+        wrapper: sessionWrapper(adapter),
+      });
+      await act(async () => {});
+      expect(result.current.status).toBe('loading');
+      expect(result.current.error?.message).toBe('offline');
+      await act(() => vi.advanceTimersByTimeAsync(SESSION_RETRY_MS - 1));
+      expect(adapter.whoami).toHaveBeenCalledTimes(1);
+      await act(() => vi.advanceTimersByTimeAsync(1));
+      expect(adapter.whoami).toHaveBeenCalledTimes(2);
+      expect(result.current).toMatchObject({
+        status: 'signedIn',
+        cid: 'c-1',
+        error: null,
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a failed retry is signedOut with the error, and is not retried again', async () => {
+    vi.useFakeTimers();
+    try {
+      const adapter = fakeAdapter(null);
+      adapter.whoami.mockRejectedValue(new Error('offline'));
+      const { result } = renderHook(() => useSession(), {
+        wrapper: sessionWrapper(adapter),
+      });
+      await act(async () => {});
+      expect(result.current.status).toBe('loading');
+      await act(() => vi.advanceTimersByTimeAsync(SESSION_RETRY_MS));
+      expect(result.current.status).toBe('signedOut');
+      expect(result.current.error?.message).toBe('offline');
+      await act(() => vi.advanceTimersByTimeAsync(10 * SESSION_RETRY_MS));
+      expect(adapter.whoami).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('a stale whoami answer does not overwrite a newer one', async () => {

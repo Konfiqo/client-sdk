@@ -1775,7 +1775,9 @@ describe('account and cart recovery', () => {
       ['GET', `${BASE}/v1/account`],
       ['GET', `${BASE}/v1/account?page=2`],
     ]);
-    expect(credentialsOf(fetchMock)).toEqual(['include', 'include']);
+    // Same-origin sends the cookie by itself; `include` would make a
+    // cross-origin call an opaque CORS failure (no Allow-Credentials).
+    expect(credentialsOf(fetchMock)).toEqual([undefined, undefined]);
   });
 
   it('get: 401 not_signed_in is a StorefrontError', async () => {

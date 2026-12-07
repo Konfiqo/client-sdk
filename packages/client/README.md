@@ -273,6 +273,10 @@ const sf = createStorefrontClient({ baseUrl, publishableKey, session });
 const account = await sf.account.get(); // Authorization: DPoP + DPoP proof
 ```
 
+The `session` option needs the public `https://<store domain>/api` base:
+commerce checks the DPoP proof's URL against it, so `localhost` or a
+path-rewriting proxy is refused.
+
 A 401 `not_signed_in` is retried once after a token refresh; a refresh
 identity refuses rejects `IdentityError` `session_expired` (sign in again).
 

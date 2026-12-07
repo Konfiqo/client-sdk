@@ -35,7 +35,7 @@ describe('SignInChallenge', () => {
     const { container, unmount } = render(
       <SignInChallenge
         ref={ref}
-        siteKey="0x4AAAAAAGjRkfzDKxCfq2dK"
+        siteKey="1x00000000000000000000AA"
         onToken={onToken}
         onExpired={onExpired}
         className="challenge"
@@ -49,7 +49,7 @@ describe('SignInChallenge', () => {
     ];
     expect(el).toBe(container.firstChild);
     expect(el.className).toBe('challenge');
-    expect(params.sitekey).toBe('0x4AAAAAAGjRkfzDKxCfq2dK');
+    expect(params.sitekey).toBe('1x00000000000000000000AA');
     params.callback('tok-1');
     expect(onToken).toHaveBeenCalledWith('tok-1');
     act(() => ref.current!.reset());

@@ -158,7 +158,7 @@ describe('commerce client with a session', () => {
 });
 
 describe('commerce client without a session (cookie mode)', () => {
-  it('sends account calls with credentials and no authorization', async () => {
+  it('sends account calls without credentials mode or authorization', async () => {
     const inits: RequestInit[] = [];
     const client = createStorefrontClient({
       baseUrl: '/api',
@@ -169,7 +169,7 @@ describe('commerce client without a session (cookie mode)', () => {
       }) as unknown as typeof fetch,
     });
     await client.account.get();
-    expect(inits[0]?.credentials).toBe('include');
+    expect(inits[0]?.credentials).toBeUndefined();
     expect(
       (inits[0]?.headers as Record<string, string>).authorization,
     ).toBeUndefined();

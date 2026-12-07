@@ -380,9 +380,8 @@ export interface StorefrontClient {
   /**
    * The signed-in buyer's account. Buyers sign in at the store's identity
    * service (`store.identity`), not here: in a browser with `@konfiqo/web`'s
-   * `createBrowserIdentity` (the `__Host-sid` cookie, sent along on a
-   * same-origin `baseUrl`; these calls also send `credentials:
-   * 'include'`), in an app with `@konfiqo/client/identity` and the
+   * `createBrowserIdentity` (the `__Host-sid` cookie, which the browser
+   * sends by itself on a same-origin `baseUrl`), in an app with `@konfiqo/client/identity` and the
    * `session` option. On a server, forward the buyer's cookie with the
    * `cookie` call option. Every call rejects `not_signed_in` (401) without
    * a valid sign-in.
@@ -537,7 +536,6 @@ export function createStorefrontClient(
 
   const get = <T>(path: () => string, options?: RequestOptions) =>
     request<T>('GET', path, undefined, options);
-  const acct = { credentials: true } as const;
   const send = <T>(
     method: Method,
     path: string,
@@ -545,7 +543,7 @@ export function createStorefrontClient(
     o?: RequestOptions,
     extra: Record<string, string> = {},
     emptyOk = false,
-  ) => signed<T>(method, () => path, body, o, extra, { ...acct, emptyOk });
+  ) => signed<T>(method, () => path, body, o, extra, { emptyOk });
   const cart = (id: string) => `/v1/carts/${seg(id)}`;
   const cartRequest = async (
     method: Method,

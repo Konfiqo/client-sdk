@@ -30,8 +30,9 @@ export interface UseSessionResult {
   cid: string | null;
   /**
    * The last `whoami` failure (network, timeout), else null. A signed-in
-   * session stays signed in on one; before the first answer it reads as
-   * signed out.
+   * session stays signed in on one. A failed first `whoami` stays
+   * `loading` and is asked again once after {@link SESSION_RETRY_MS};
+   * when that fails too, the session reads as signed out.
    */
   error: Error | null;
   /** Signs out (rejects, keeping the session, when that fails). */
@@ -53,6 +54,9 @@ interface State {
   error: Error | null;
 }
 
+/** Delay before the one retry of a failed first `whoami`, milliseconds. */
+export const SESSION_RETRY_MS = 2_000;
+
 const SessionContext = createContext<UseSessionResult | null>(null);
 
 /**
@@ -68,43 +72,63 @@ export function SessionProvider({ adapter, children }: SessionProviderProps) {
   });
   const seq = useRef(0);
   const alive = useRef(true);
+  // Whether a whoami has settled the status (answered, or failed twice).
+  const settled = useRef(false);
+  const retry = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  const refresh = useCallback(async () => {
-    const mine = ++seq.current;
-    try {
-      const who = await adapter.whoami();
-      if (!alive.current || mine !== seq.current) return;
-      setState(
-        who
-          ? { status: 'signedIn', cid: who.cid, error: null }
-          : { status: 'signedOut', cid: null, error: null },
-      );
-    } catch (e) {
-      if (!alive.current || mine !== seq.current) return;
-      const error = e instanceof Error ? e : new Error(String(e));
-      setState((s) =>
-        s.status === 'signedIn'
-          ? { ...s, error }
-          : { status: 'signedOut', cid: null, error },
-      );
-    }
-  }, [adapter]);
+  const ask = useCallback(
+    async (mayRetry: boolean) => {
+      clearTimeout(retry.current);
+      const mine = ++seq.current;
+      try {
+        const who = await adapter.whoami();
+        if (!alive.current || mine !== seq.current) return;
+        settled.current = true;
+        setState(
+          who
+            ? { status: 'signedIn', cid: who.cid, error: null }
+            : { status: 'signedOut', cid: null, error: null },
+        );
+      } catch (e) {
+        if (!alive.current || mine !== seq.current) return;
+        const error = e instanceof Error ? e : new Error(String(e));
+        if (!settled.current && mayRetry) {
+          // Still loading: a blip at page load is not a sign-out.
+          setState((s) => ({ ...s, error }));
+          retry.current = setTimeout(() => void ask(false), SESSION_RETRY_MS);
+          return;
+        }
+        settled.current = true;
+        setState((s) =>
+          s.status === 'signedIn'
+            ? { ...s, error }
+            : { status: 'signedOut', cid: null, error },
+        );
+      }
+    },
+    [adapter],
+  );
+
+  const refresh = useCallback(() => ask(false), [ask]);
 
   const signOut = useCallback(async () => {
     await adapter.signOut();
-    // A whoami still in flight must not sign back in.
+    // A whoami still in flight (or a pending retry) must not sign back in.
+    clearTimeout(retry.current);
     seq.current++;
+    settled.current = true;
     if (alive.current)
       setState({ status: 'signedOut', cid: null, error: null });
   }, [adapter]);
 
   useEffect(() => {
     alive.current = true;
-    void refresh();
+    void ask(true);
     return () => {
       alive.current = false;
+      clearTimeout(retry.current);
     };
-  }, [refresh]);
+  }, [ask]);
 
   const value = useMemo(
     () => ({ ...state, signOut, refresh }),

@@ -3,7 +3,7 @@ import { IdentityError } from '@konfiqo/client';
 import { createBrowserIdentity } from './identity';
 
 const FLOW = '0b6f3a52-6a3e-4b8e-9c1e-0d2b8e6f4a11';
-const SITE_KEY = '0x4AAAAAAGjRkfzDKxCfq2dK';
+const SITE_KEY = '1x00000000000000000000AA';
 
 interface Sent {
   url: string;

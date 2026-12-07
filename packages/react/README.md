@@ -273,7 +273,9 @@ client (`config.session` or your own `client`).
 `status` is `loading` until the first `whoami` answers, then `signedIn`
 (with `cid`) or `signedOut`. Call `refresh()` after a sign-in. `signOut()`
 ends the session (and rejects, keeping it, when that fails). A `whoami`
-failure sets `error`; a signed-in session stays signed in on one.
+failure sets `error`; a signed-in session stays signed in on one. A failed
+first `whoami` keeps `loading` (with `error`) and is asked again once after
+`SESSION_RETRY_MS` (2 s); if that fails too, the status is `signedOut`.
 `useSession()` throws outside a `SessionProvider`.
 
 ## `useOrder(orderId, token, { pollUntilFinal })`

@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.13.0
+
+First release as `@konfiqo/client`, which replaces `@konfiqo/storefront-sdk`
+(0.12.1 is its last release). A restructure only: no behaviour change.
+Function and type names, signatures, header names, cookie names, storage
+keys, error codes and wire formats are the same as in 0.12.1.
+
+- The Storefront API client, its models and errors, money formatting and
+  cart-id storage move to `@konfiqo/client/commerce`.
+- `SDK_VERSION` moves to the `@konfiqo/client` root.
+- New root names: `KonfiqoError`, the base class of every client error
+  (`StorefrontError` extends it), and `createTransport`, the request core,
+  with its types `Transport`, `TransportOptions`, `TransportCallOptions`,
+  `TransportFlags`, `TransportErrors` and `TransportMethod`.
+  `DEFAULT_TIMEOUT_MS` is exported by the root and by `/commerce` (one
+  binding).
+- The browser helpers move to `@konfiqo/web`: `mountPayment`,
+  `loadTurnstile`, `renderTurnstile`, `TURNSTILE_SCRIPT_URL` and their
+  types.
+- `@konfiqo/storefront-react` is replaced by `@konfiqo/react` (hooks) and
+  `@konfiqo/web/react` (components). `@konfiqo/react` adds two exports,
+  `useResource` and `useCheckoutAttempts`.
+- Releases are tagged `vX.Y.Z` (was `sdk-vX.Y.Z`) and publish
+  `@konfiqo/client`, `@konfiqo/react` and `@konfiqo/web` together.
+
 ## 0.12.1
 
 - `CouponReason` gains `min_quantity`: an entered code's quantity campaign has

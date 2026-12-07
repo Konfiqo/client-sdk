@@ -2,7 +2,7 @@ name: Publish npm packages
 
 on:
   push:
-    tags: ['sdk-v*']
+    tags: ['v*']
 
 concurrency:
   group: publish-npm-${{ github.ref }}
@@ -10,7 +10,7 @@ concurrency:
 
 jobs:
   publish:
-    name: Publish @konfiqo/storefront-sdk and -react
+    name: Publish @konfiqo/client, @konfiqo/react and @konfiqo/web
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
     environment: npm-publish
@@ -33,15 +33,16 @@ jobs:
           node-version: 26
           cache: npm
           registry-url: https://registry.npmjs.org
-      - name: Tag must equal both package versions
+      - name: Tag must equal all three package versions
         env:
           TAG: ${{ github.ref_name }}
         run: |
-          version="${TAG#sdk-v}"
-          sdk="$(node -p "require('./packages/sdk/package.json').version")"
+          version="${TAG#v}"
+          client="$(node -p "require('./packages/client/package.json').version")"
           react="$(node -p "require('./packages/react/package.json').version")"
-          if [ "$version" != "$sdk" ] || [ "$version" != "$react" ]; then
-            echo "::error::tag $TAG does not match sdk $sdk and react $react"
+          web="$(node -p "require('./packages/web/package.json').version")"
+          if [ "$version" != "$client" ] || [ "$version" != "$react" ] || [ "$version" != "$web" ]; then
+            echo "::error::tag $TAG does not match client $client, react $react and web $web"
             exit 1
           fi
       # Trusted publishing: npm exchanges this job's GitHub OIDC token
@@ -56,9 +57,13 @@ jobs:
           fi
       - run: npm ci
       - run: npm test
-      - run: npm run build -w packages/sdk
+      - run: npm run build -w packages/client
       - run: npm run build -w packages/react
-      - name: Publish @konfiqo/storefront-sdk
-        run: npm publish --provenance --access public -w packages/sdk
-      - name: Publish @konfiqo/storefront-react
+      - run: npm run build -w packages/web
+      - run: npm run test:parity
+      - name: Publish @konfiqo/client
+        run: npm publish --provenance --access public -w packages/client
+      - name: Publish @konfiqo/react
         run: npm publish --provenance --access public -w packages/react
+      - name: Publish @konfiqo/web
+        run: npm publish --provenance --access public -w packages/web

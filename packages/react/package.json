@@ -11,14 +11,14 @@
     "hooks",
     "konfiqo"
   ],
-  "homepage": "https://github.com/Konfiqo/storefront-sdk/tree/main/packages/react#readme",
+  "homepage": "https://github.com/Konfiqo/client-sdk/tree/main/packages/react#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Konfiqo/storefront-sdk.git",
+    "url": "git+https://github.com/Konfiqo/client-sdk.git",
     "directory": "packages/react"
   },
   "bugs": {
-    "url": "https://github.com/Konfiqo/storefront-sdk/issues"
+    "url": "https://github.com/Konfiqo/client-sdk/issues"
   },
   "type": "module",
   "sideEffects": false,

@@ -5,6 +5,7 @@
 export { StorefrontProvider, useStorefrontClient } from './provider';
 export type { ClientConfig, StorefrontProviderProps } from './provider';
 export { useStore, useCategories, useProducts, useProduct } from './catalog';
+export { useResource } from './use-resource';
 export type { ResourceResult } from './use-resource';
 export { useCart, useCartStorage } from './use-cart';
 export type { UseCartResult } from './use-cart';
@@ -16,7 +17,7 @@ export type {
 } from './cart-store';
 export { useAccount } from './use-account';
 export type { UseAccountResult } from './use-account';
-export { useCheckout } from './use-checkout';
+export { useCheckout, useCheckoutAttempts } from './use-checkout';
 export type { CheckoutCallOptions, UseCheckoutResult } from './use-checkout';
 export {
   useOrder,

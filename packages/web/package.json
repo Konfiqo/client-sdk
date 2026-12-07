@@ -1,0 +1,96 @@
+{
+  "name": "@konfiqo/web",
+  "version": "0.13.0",
+  "description": "Browser parts of the Konfiqo commerce client: payment and Turnstile helpers, and React components under @konfiqo/web/react.",
+  "license": "MIT",
+  "keywords": [
+    "storefront",
+    "ecommerce",
+    "commerce",
+    "browser",
+    "react",
+    "konfiqo"
+  ],
+  "homepage": "https://github.com/Konfiqo/client-sdk/tree/main/packages/web#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Konfiqo/client-sdk.git",
+    "directory": "packages/web"
+  },
+  "bugs": {
+    "url": "https://github.com/Konfiqo/client-sdk/issues"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=20"
+  },
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./react": {
+      "import": {
+        "types": "./dist/react/index.d.ts",
+        "default": "./dist/react/index.js"
+      },
+      "require": {
+        "types": "./dist/react/index.d.cts",
+        "default": "./dist/react/index.cjs"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsup && node scripts/smoke-dist.mjs",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@markdoc/markdoc": "^0.5.14"
+  },
+  "peerDependencies": {
+    "@konfiqo/client": "0.13.0",
+    "@konfiqo/react": "0.13.0",
+    "react": ">=18"
+  },
+  "peerDependenciesMeta": {
+    "@konfiqo/react": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@konfiqo/client": "0.13.0",
+    "@konfiqo/react": "0.13.0",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@types/jsdom": "^21.1.7",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.0",
+    "esbuild": "^0.27.7",
+    "jsdom": "^26.1.0",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4"
+  }
+}

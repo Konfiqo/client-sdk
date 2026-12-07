@@ -4,7 +4,6 @@
     "lib": ["ES2022", "DOM"],
     "jsx": "react-jsx",
     "paths": {
-      "@konfiqo/storefront-sdk": ["../sdk/src/index.ts"],
       "@konfiqo/client/commerce": ["../client/src/commerce/index.ts"]
     }
   },

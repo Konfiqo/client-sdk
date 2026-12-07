@@ -73,7 +73,10 @@ export function useCheckout(): UseCheckoutResult {
   return { ...snapshot, checkout, reset: store.clearCheckout };
 }
 
-/** Settled checkout attempts under the provider (0 outside one). Internal. */
+/**
+ * Settled checkout attempts under the provider (0 outside one). A building
+ * block for the web package's `<CheckoutChallenge>` (it resets on each).
+ */
 export function useCheckoutAttempts(): number {
   const ctx = useOptionalStorefrontContext();
   const store = ctx?.cart;

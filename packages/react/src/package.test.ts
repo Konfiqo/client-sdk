@@ -13,20 +13,6 @@ const pkg = JSON.parse(
   devDependencies?: Record<string, string>;
 };
 
-// The browser-only files wait here for `@konfiqo/web` and are not part of
-// this package any more.
-const WEB_FILES = [
-  'payment-form',
-  'checkout-challenge',
-  'content',
-  'consent',
-  'consent-provider',
-  'analytics',
-  'analytics-tracker',
-  'ad-pixels',
-  'ad-pixels-loader',
-];
-
 describe('exports', () => {
   it('exposes the hooks and the provider', async () => {
     const mod = (await import('./index')) as Record<string, unknown>;
@@ -47,6 +33,9 @@ describe('exports', () => {
       'isOrderSettled',
       'orderPollDelay',
       'useReturnActions',
+      // Building blocks for @konfiqo/web/react's components.
+      'useResource',
+      'useCheckoutAttempts',
     ]) {
       expect(typeof mod[name], name).toBe('function');
     }
@@ -97,15 +86,9 @@ describe('package.json', () => {
 });
 
 describe('imports', () => {
-  it('no kept file imports @konfiqo/web or @konfiqo/storefront-sdk', () => {
+  it('no source file imports @konfiqo/web or @konfiqo/storefront-sdk', () => {
     const files = readdirSync(new URL('.', import.meta.url)).filter(
-      (f) =>
-        /\.tsx?$/.test(f) &&
-        f !== 'package.test.ts' &&
-        !WEB_FILES.some((w) => f.startsWith(`${w}.`)) &&
-        // consent/analytics/pixels also have `-domains` style test files
-        !f.startsWith('ad-pixels') &&
-        f !== 'ssr-web.test.tsx',
+      (f) => /\.tsx?$/.test(f) && f !== 'package.test.ts',
     );
     expect(files.length).toBeGreaterThan(10);
     for (const f of files) {

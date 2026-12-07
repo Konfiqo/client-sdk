@@ -1,10 +1,11 @@
 // @vitest-environment node
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const pkg = JSON.parse(
   readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
 ) as {
+  name?: string;
   version?: string;
   files?: string[];
   dependencies?: Record<string, string>;
@@ -12,56 +13,104 @@ const pkg = JSON.parse(
   devDependencies?: Record<string, string>;
 };
 
-describe('exports', () => {
-  it('exposes the consent state and provider', async () => {
-    const mod = await import('./index');
-    expect(typeof mod.ConsentProvider).toBe('function');
-    expect(typeof mod.useConsent).toBe('function');
-    expect(mod.OPTIONAL_CATEGORIES).toEqual(['analytics', 'marketing']);
-  });
+// The browser-only files wait here for `@konfiqo/web` and are not part of
+// this package any more.
+const WEB_FILES = [
+  'payment-form',
+  'checkout-challenge',
+  'content',
+  'consent',
+  'consent-provider',
+  'analytics',
+  'analytics-tracker',
+  'ad-pixels',
+  'ad-pixels-loader',
+];
 
-  it('exposes store analytics and ad pixels', async () => {
+describe('exports', () => {
+  it('exposes the hooks and the provider', async () => {
     const mod = (await import('./index')) as Record<string, unknown>;
     for (const name of [
+      'StorefrontProvider',
+      'useStorefrontClient',
+      'useStore',
+      'useCategories',
+      'useProducts',
+      'useProduct',
+      'useCart',
+      'useCartStorage',
+      'isDeadCartError',
+      'defaultCartStorage',
+      'useAccount',
+      'useCheckout',
+      'useOrder',
+      'isOrderSettled',
+      'orderPollDelay',
+      'useReturnActions',
+    ]) {
+      expect(typeof mod[name], name).toBe('function');
+    }
+    expect(typeof mod.ORDER_POLL_MIN_MS).toBe('number');
+    expect(typeof mod.ORDER_POLL_MAX_MS).toBe('number');
+  });
+
+  it('leaves the browser-only components to @konfiqo/web', async () => {
+    const mod = (await import('./index')) as Record<string, unknown>;
+    for (const name of [
+      'PaymentForm',
+      'CheckoutChallenge',
+      'Content',
+      'renderContent',
+      'ConsentProvider',
+      'useConsent',
+      'OPTIONAL_CATEGORIES',
       'configureAnalytics',
       'track',
-      'recordConsent',
       'AnalyticsTracker',
       'configurePixels',
       'firePixel',
       'AdPixelsLoader',
-      'resetAnalytics',
-      'resetPixels',
-      'onSecretPage',
     ]) {
-      expect(typeof mod[name], name).toBe('function');
-    }
-  });
-
-  it('leaves the server-safe host helpers to the SDK', async () => {
-    const mod = (await import('./index')) as Record<string, unknown>;
-    for (const name of ['pixelsForHost', 'cookiesForHost', 'onDefaultDomain']) {
       expect(mod[name], name).toBeUndefined();
     }
   });
 });
 
 describe('package.json', () => {
-  it('takes the SDK as a peer, so the app and this package share one copy', () => {
-    expect(pkg.dependencies?.['@konfiqo/storefront-sdk']).toBeUndefined();
-    expect(pkg.peerDependencies?.['@konfiqo/storefront-sdk']).toBe('^0.12.0');
-    expect(pkg.devDependencies?.['@konfiqo/storefront-sdk']).toBeDefined();
+  it('is @konfiqo/react 0.13.0 and ships only dist, README and LICENSE', () => {
+    expect(pkg.name).toBe('@konfiqo/react');
+    expect(pkg.version).toBe('0.13.0');
+    expect(pkg.files).toEqual(['dist', 'README.md', 'LICENSE']);
   });
 
-  it('peers only on what the runtime code imports', () => {
+  it('has no runtime dependencies', () => {
+    expect(pkg.dependencies).toBeUndefined();
+  });
+
+  it('takes @konfiqo/client as an exact peer, so app and package share one copy', () => {
+    expect(pkg.peerDependencies?.['@konfiqo/client']).toBe('0.13.0');
     expect(Object.keys(pkg.peerDependencies ?? {}).sort()).toEqual([
-      '@konfiqo/storefront-sdk',
+      '@konfiqo/client',
       'react',
     ]);
   });
+});
 
-  it('is at 0.12.1 and ships only dist, README and LICENSE', () => {
-    expect(pkg.version).toBe('0.12.1');
-    expect(pkg.files).toEqual(['dist', 'README.md', 'LICENSE']);
+describe('imports', () => {
+  it('no kept file imports @konfiqo/web or @konfiqo/storefront-sdk', () => {
+    const files = readdirSync(new URL('.', import.meta.url)).filter(
+      (f) =>
+        /\.tsx?$/.test(f) &&
+        f !== 'package.test.ts' &&
+        !WEB_FILES.some((w) => f.startsWith(`${w}.`)) &&
+        // consent/analytics/pixels also have `-domains` style test files
+        !f.startsWith('ad-pixels') &&
+        f !== 'ssr-web.test.tsx',
+    );
+    expect(files.length).toBeGreaterThan(10);
+    for (const f of files) {
+      const src = readFileSync(new URL(f, import.meta.url), 'utf8');
+      expect(src, f).not.toMatch(/@konfiqo\/web|@konfiqo\/storefront-sdk/);
+    }
   });
 });

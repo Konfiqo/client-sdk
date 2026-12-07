@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import type { Product, ProductPage, Store } from '@konfiqo/storefront-sdk';
+import type { Product, ProductPage, Store } from '@konfiqo/client/commerce';
 import { StorefrontProvider, useStorefrontClient } from './provider';
 import { useCategories, useProduct, useProducts, useStore } from './catalog';
 import { apiError, deferred, mockClient, wrapper } from './test-utils';

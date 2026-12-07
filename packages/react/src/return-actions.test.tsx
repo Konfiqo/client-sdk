@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import type { OrderReturn } from '@konfiqo/storefront-sdk';
+import type { OrderReturn } from '@konfiqo/client/commerce';
 import { useReturnActions } from './use-return-actions';
 import { apiError, deferred, mockClient, wrapper } from './test-utils';
 

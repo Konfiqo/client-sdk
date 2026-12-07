@@ -1,7 +1,7 @@
 {
-  "name": "@konfiqo/storefront-react",
-  "version": "0.12.1",
-  "description": "React hooks and components for the Storefront SDK.",
+  "name": "@konfiqo/react",
+  "version": "0.13.0",
+  "description": "React hooks for the Konfiqo commerce client.",
   "license": "MIT",
   "keywords": [
     "storefront",
@@ -55,20 +55,18 @@
     "test": "vitest run"
   },
   "peerDependencies": {
-    "@konfiqo/storefront-sdk": "^0.12.0",
+    "@konfiqo/client": "0.13.0",
     "react": ">=18"
   },
   "devDependencies": {
-    "@konfiqo/storefront-sdk": "^0.12.0",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.0",
     "jsdom": "^26.1.0",
     "react": "^19.2.4",
-    "react-dom": "^19.2.4"
-  },
-  "dependencies": {
+    "react-dom": "^19.2.4",
+    "@konfiqo/client": "0.13.0",
     "@markdoc/markdoc": "^0.5.14"
   }
 }

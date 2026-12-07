@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { StorefrontClient } from '@konfiqo/storefront-sdk';
+import type { StorefrontClient } from '@konfiqo/client/commerce';
 import { CartStore } from './cart-store';
 import {
   apiError,

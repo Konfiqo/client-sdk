@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
-import type { CheckoutResult } from '@konfiqo/storefront-sdk';
+import type { CheckoutResult } from '@konfiqo/client/commerce';
 import type { CheckoutSnapshot } from './cart-store';
 import { useOptionalStorefrontContext, useStorefrontContext } from './provider';
 

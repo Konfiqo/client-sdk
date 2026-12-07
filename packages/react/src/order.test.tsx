@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Order } from '@konfiqo/storefront-sdk';
+import type { Order } from '@konfiqo/client/commerce';
 import { isOrderSettled, orderPollDelay, useOrder } from './use-order';
 import { apiError, mockClient, wrapper } from './test-utils';
 

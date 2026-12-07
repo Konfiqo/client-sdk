@@ -4,7 +4,7 @@ import {
   isStorefrontError,
   type CreateReturnInput,
   type OrderReturn,
-} from '@konfiqo/storefront-sdk';
+} from '@konfiqo/client/commerce';
 import { useStorefrontContext } from './provider';
 
 /** Options of {@link useReturnActions}. */

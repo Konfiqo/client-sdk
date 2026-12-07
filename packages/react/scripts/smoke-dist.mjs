@@ -1,14 +1,14 @@
 // Post-build check: the built package loads by name through its `exports`
 // map (ESM + CJS) in plain Node, is marked as client code for React Server
-// Components, and its type declarations reference the SDK by package name
-// only — never the SDK's source files.
+// Components, and its type declarations reference the client by package name
+// only — never its source files.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const esm = await import('@konfiqo/storefront-react');
-const cjs = require('@konfiqo/storefront-react');
+const esm = await import('@konfiqo/react');
+const cjs = require('@konfiqo/react');
 for (const [name, mod] of [
   ['esm', esm],
   ['cjs', cjs],
@@ -18,7 +18,6 @@ for (const [name, mod] of [
     'useCart',
     'useCheckout',
     'useOrder',
-    'PaymentForm',
   ]) {
     assert.ok(mod[fn], `${name}: ${fn}`);
   }
@@ -40,10 +39,12 @@ for (const file of ['index.d.ts', 'index.d.cts']) {
   );
   for (const s of specifiers) {
     assert.ok(
-      s === 'react' || s === '@konfiqo/storefront-sdk',
+      s === 'react' ||
+        s === '@konfiqo/client' ||
+        s === '@konfiqo/client/commerce',
       `${file}: unexpected import ${s}`,
     );
   }
-  assert.ok(!/sdk\/src|\.\.\//.test(dts), `${file}: references SDK sources`);
+  assert.ok(!/sdk\/src|\.\.\//.test(dts), `${file}: references client sources`);
 }
 console.log('react dist smoke: esm + cjs + d.ts ok');

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
-import type { CheckoutResult } from '@konfiqo/storefront-sdk';
+import type { CheckoutResult } from '@konfiqo/client/commerce';
 import type { CheckoutSnapshot } from './cart-store';
 import { useOptionalStorefrontContext, useStorefrontContext } from './provider';
 
@@ -73,7 +73,10 @@ export function useCheckout(): UseCheckoutResult {
   return { ...snapshot, checkout, reset: store.clearCheckout };
 }
 
-/** Settled checkout attempts under the provider (0 outside one). Internal. */
+/**
+ * Settled checkout attempts under the provider (0 outside one). A building
+ * block for the web package's `<CheckoutChallenge>` (it resets on each).
+ */
 export function useCheckoutAttempts(): number {
   const ctx = useOptionalStorefrontContext();
   const store = ctx?.cart;

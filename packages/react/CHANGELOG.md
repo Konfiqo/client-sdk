@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.13.0
+
+First release as `@konfiqo/react`, which replaces the hooks of
+`@konfiqo/storefront-react` (0.12.1 is its last release). A restructure
+only: no behaviour change.
+
+- Peer dependency `@konfiqo/client` `0.13.0` (was
+  `@konfiqo/storefront-sdk` `^0.12.0`).
+- The provider, hooks, cart storage and order helpers keep their names.
+- `<PaymentForm>`, `<CheckoutChallenge>`, `<Content>` / `renderContent`,
+  consent, analytics and ad pixels move to `@konfiqo/web/react`.
+- New exports: `useResource(key, deps, fetcher)`, the read hook the catalog
+  hooks and `<Content>` are built on, and `useCheckoutAttempts()`, the
+  number of settled checkout calls under the provider.
+
 ## 0.12.1
 
 - No changes. Released together with `@konfiqo/storefront-sdk` 0.12.1, which the

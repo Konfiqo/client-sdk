@@ -1,47 +1,89 @@
-# Konfiqo Storefront SDK
+# Konfiqo client SDK
 
-Client packages for building a storefront on Konfiqo commerce.
+Client packages for building on the Konfiqo APIs, starting with
+storefronts on Konfiqo commerce.
 
-| Package          | npm                         | What it is                                      |
-| ---------------- | --------------------------- | ----------------------------------------------- |
-| `packages/sdk`   | `@konfiqo/storefront-sdk`   | Framework-free typed client (browser + Node 20) |
-| `packages/react` | `@konfiqo/storefront-react` | Provider, hooks and payment form for React      |
+| Package           | npm               | Entries                        | What it is                                                                                                      |
+| ----------------- | ----------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| `packages/client` | `@konfiqo/client` | `@konfiqo/client`, `/commerce` | Platform-neutral typed clients (browser, Node ≥ 20, workers, server components, React Native). No dependencies. |
+| `packages/react`  | `@konfiqo/react`  | `@konfiqo/react`               | Provider and hooks for React, on `@konfiqo/client`. No browser-only code.                                       |
+| `packages/web`    | `@konfiqo/web`    | `@konfiqo/web`, `/react`       | Browser parts: payment, the Turnstile checkout challenge, and React components (content, consent, pixels).      |
 
-Start with the [SDK README](packages/sdk/README.md), which includes
-[building your own storefront](packages/sdk/README.md#build-your-own-storefront)
-on a store domain, then the [React README](packages/react/README.md).
+Start with the [`@konfiqo/client` README](packages/client/README.md), which
+includes [building your own storefront](packages/client/README.md#build-your-own-storefront)
+on a store domain, then the [`@konfiqo/react`](packages/react/README.md) and
+[`@konfiqo/web`](packages/web/README.md) READMEs.
+
+## Moving from `@konfiqo/storefront-sdk` and `@konfiqo/storefront-react`
+
+These packages replace `@konfiqo/storefront-sdk` and
+`@konfiqo/storefront-react`. **0.12.1 is the last release of the old
+names**; they get no further versions. 0.13.0 is the first release of the
+new ones: a restructure only. Function and type names, signatures, header
+names, cookie names, storage keys, error codes and wire formats are
+unchanged; only the import paths move.
+
+```sh
+npm uninstall @konfiqo/storefront-sdk @konfiqo/storefront-react
+npm install @konfiqo/client @konfiqo/react @konfiqo/web
+```
+
+Every name the old packages exported is exported by exactly one new entry
+(`DEFAULT_TIMEOUT_MS` also by the `@konfiqo/client` root, as the same
+binding). The full list is [`test/parity/map.json`](test/parity/map.json),
+which CI checks against the built packages.
+
+| Old import                  | New import                 | Names                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| --------------------------- | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@konfiqo/storefront-sdk`   | `@konfiqo/client`          | `SDK_VERSION`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `@konfiqo/storefront-sdk`   | `@konfiqo/client/commerce` | everything else (122 names)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `@konfiqo/storefront-sdk`   | `@konfiqo/web`             | `ClosedPaymentMount`, `EmbeddedPaymentMount`, `loadTurnstile`, `mountPayment`, `MountPaymentOptions`, `PaymentMount`, `PaymentPresentation`, `RedirectPaymentMount`, `renderTurnstile`, `RenderTurnstileOptions`, `TURNSTILE_SCRIPT_URL`, `TurnstileApi`, `TurnstileWidget`, `UnsupportedPaymentMount`                                                                                                                                                                                                                                                                                                                                    |
+| `@konfiqo/storefront-react` | `@konfiqo/react`           | `CartSnapshot`, `CheckoutCallOptions`, `CheckoutSnapshot`, `ClientConfig`, `defaultCartStorage`, `isDeadCartError`, `isOrderSettled`, `ORDER_POLL_MAX_MS`, `ORDER_POLL_MIN_MS`, `orderPollDelay`, `ResourceResult`, `StorefrontHookError`, `StorefrontProvider`, `StorefrontProviderProps`, `useAccount`, `UseAccountResult`, `useCart`, `UseCartResult`, `useCartStorage`, `useCategories`, `useCheckout`, `UseCheckoutResult`, `useOrder`, `UseOrderOptions`, `UseOrderResult`, `useProduct`, `useProducts`, `useReturnActions`, `UseReturnActionsOptions`, `UseReturnActionsResult`, `useStore`, `useStorefrontClient`                 |
+| `@konfiqo/storefront-react` | `@konfiqo/web/react`       | `AdPixelsLoader`, `AdPixelsLoaderProps`, `AnalyticsEventType`, `AnalyticsExtra`, `AnalyticsTracker`, `AnalyticsTrackerProps`, `CheckoutChallenge`, `CheckoutChallengeHandle`, `CheckoutChallengeProps`, `configureAnalytics`, `configurePixels`, `ConsentProvider`, `ConsentProviderProps`, `ConsentRecord`, `ConsentState`, `Content`, `ContentComponents`, `ContentProps`, `firePixel`, `onSecretPage`, `OPTIONAL_CATEGORIES`, `OptionalCookieCategory`, `PaymentForm`, `PaymentFormProps`, `PixelEvent`, `recordConsent`, `renderContent`, `resetAnalytics`, `resetPixels`, `scrubbedLocation`, `StoredConsent`, `track`, `useConsent` |
 
 ## Development
 
 ```sh
 npm ci
 npm run typecheck
-npm run lint        # eslint + prettier --check
+npm run lint         # eslint + prettier --check
 npm test
-npm run build       # sdk, then react
+npm run build        # client, then react, then web
+npm run test:parity  # after build: every 0.12.1 name is still exported
 ```
+
+`test:parity` reads the built declarations of every entry and compares them
+with `test/parity/baseline-0.12.1.json` (the names `@konfiqo/storefront-sdk`
+and `@konfiqo/storefront-react` 0.12.1 exported) through
+`test/parity/map.json`. The baseline was recorded with
+`node scripts/parity-baseline.mjs` (needs network); the test does not.
 
 ## Publish
 
-CI publishes both packages when a tag `sdk-vX.Y.Z` is pushed
+CI publishes all three packages when a tag `vX.Y.Z` is pushed
 (`.github/workflows/publish-npm.yml`). The workflow fails unless `X.Y.Z`
-equals the version in both `packages/sdk/package.json` and
-`packages/react/package.json`; it then runs `npm ci`, the tests and the
-build, and publishes the SDK, then React, in separate steps, with npm
-provenance. Only tags on commits reachable from `main` publish, and the job
-runs in the `npm-publish` GitHub environment, which holds the `NPM_TOKEN`
-secret.
+equals the version in `packages/client/package.json`,
+`packages/react/package.json` and `packages/web/package.json`; it then runs
+`npm ci`, the tests, the build and the parity test, and publishes
+`@konfiqo/client`, then `@konfiqo/react`, then `@konfiqo/web`, in separate
+steps, with npm provenance. Only tags on commits reachable from `main`
+publish. The job runs in the `npm-publish` GitHub environment and uses npm
+trusted publishing (GitHub OIDC): no npm token is stored in the repository.
 
-To release, bump the version in both packages (and `SDK_VERSION` in
-`packages/sdk/src/index.ts`, and React's SDK peer range), update both
-changelogs, merge, then:
+To release, bump the version in all three packages (and `SDK_VERSION` in
+`packages/client/src/index.ts`, and the exact `@konfiqo/client` /
+`@konfiqo/react` peer and dev versions in `packages/react` and
+`packages/web`), update the changelogs, merge, then:
 
 ```sh
-git tag sdk-vX.Y.Z && git push origin sdk-vX.Y.Z
+git tag vX.Y.Z && git push origin vX.Y.Z
 ```
 
-If React fails after the SDK published, bump the patch version of both
-packages and tag again; never republish an existing version.
+Only stable `vX.Y.Z` tags publish; the workflow refuses prerelease tags such
+as `v0.14.0-rc.1`. Each publish step first checks the registry and skips a
+package whose version already exists, so if a later package fails after an
+earlier one published, fix the cause and re-run the failed workflow; the
+already-published packages are skipped. Never republish an existing version.
 
 ## License
 

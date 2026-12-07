@@ -1,30 +1,37 @@
-# @konfiqo/storefront-react
+# @konfiqo/react
 
-React hooks and components for
-[`@konfiqo/storefront-sdk`](https://www.npmjs.com/package/@konfiqo/storefront-sdk)
-([source](https://github.com/Konfiqo/storefront-sdk/tree/main/packages/sdk)): a provider, read hooks for
-the catalog, a shared cart with its writes, checkout, buyer order status,
-the payment form and the checkout challenge.
+React hooks for the Konfiqo commerce client
+([`@konfiqo/client/commerce`](https://github.com/Konfiqo/client-sdk/tree/main/packages/client#readme)): a provider, read hooks
+for the catalog, a shared cart with its writes, checkout, buyer accounts,
+buyer order status and returns.
 
-- A thin layer over the SDK: every request is an SDK call, every error a
-  `StorefrontError`. Read the SDK README for the API, error codes and the
-  "build your own storefront" guide.
-- No styling: components render a plain `<div>` you can give a `className`.
-- No runtime dependencies. Peer dependencies: `@konfiqo/storefront-sdk`
-  `^0.12.0` and `react` ≥ 18. Install the SDK yourself, so your code and this
+- A thin layer over `@konfiqo/client/commerce`: every request is a client
+  call, every error a `StorefrontError`. Read the [`@konfiqo/client` README](https://github.com/Konfiqo/client-sdk/tree/main/packages/client#readme) for the API, error
+  codes and the "build your own storefront" guide.
+- No browser-only code and no components that render markup: the payment
+  form, the checkout challenge, store content, consent, analytics and ad
+  pixels are in [`@konfiqo/web/react`](https://github.com/Konfiqo/client-sdk/tree/main/packages/web#readme).
+- No runtime dependencies. Peer dependencies: `@konfiqo/client` `0.13.0`
+  and `react` ≥ 18. Install the client yourself, so your code and this
   package share one copy (`isStorefrontError` also recognises errors from a
-  second copy, but one copy keeps the bundle small).
+  second copy, but one copy keeps the bundle small and `instanceof` exact).
 - Server-rendering safe: nothing touches `window`, `document` or storage
-  during render; requests start in effects.
+  during render; requests start in effects. The build is marked
+  `"use client"`.
 
 ```bash
-npm install @konfiqo/storefront-react @konfiqo/storefront-sdk
+npm install @konfiqo/react @konfiqo/client
 ```
+
+The names and behaviour are unchanged from `@konfiqo/storefront-react`
+0.12.1; only the import path moved, and the payment form, checkout
+challenge, content, consent, analytics and pixel exports moved to
+`@konfiqo/web/react` (see the [import table](https://github.com/Konfiqo/client-sdk#moving-from-konfiqostorefront-sdk-and-konfiqostorefront-react)).
 
 ## Provider
 
 ```tsx
-import { StorefrontProvider } from '@konfiqo/storefront-react';
+import { StorefrontProvider } from '@konfiqo/react';
 
 <StorefrontProvider
   storeId={storeId}
@@ -37,12 +44,12 @@ import { StorefrontProvider } from '@konfiqo/storefront-react';
 </StorefrontProvider>;
 ```
 
-| Prop          | Type                    | Description                                                                                                                                                                                                                                                                                            |
-| ------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `storeId`     | `string`                | Any string stable for this store (e.g. its publishable key, or one the operator gives you). Namespaces the saved cart id (`storefront:cart:<storeId>`).                                                                                                                                                |
-| `config`      | `ClientConfig`          | The SDK's `StorefrontClientOptions` without `serverKey`, `trustedStorefrontKey` and `buyerIp` (the type is exported by this package). The provider also refuses those three at run time (it throws), because props of a client component reach the browser. Use them only in a server-side SDK client. |
-| `client`      | `StorefrontClient`      | An existing client, instead of `config`.                                                                                                                                                                                                                                                               |
-| `cartStorage` | `CartIdStorage \| null` | Where the cart id is kept. Default `defaultCartStorage()`: the `__Host-konfiqo_cart` cookie backed by `window.localStorage` (read lazily, never during render; see [Cart storage](#cart-storage)). `null`: in memory only. Any `{ getItem, setItem, removeItem }` works.                               |
+| Prop          | Type                    | Description                                                                                                                                                                                                                                                                                                              |
+| ------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `storeId`     | `string`                | Any string stable for this store (e.g. its publishable key, or one the operator gives you). Namespaces the saved cart id (`storefront:cart:<storeId>`).                                                                                                                                                                  |
+| `config`      | `ClientConfig`          | `StorefrontClientOptions` from `@konfiqo/client/commerce` without `serverKey`, `trustedStorefrontKey` and `buyerIp` (the type is exported by this package). The provider also refuses those three at run time (it throws), because props of a client component reach the browser. Use them only in a server-side client. |
+| `client`      | `StorefrontClient`      | An existing client, instead of `config`.                                                                                                                                                                                                                                                                                 |
+| `cartStorage` | `CartIdStorage \| null` | Where the cart id is kept. Default `defaultCartStorage()`: the `__Host-konfiqo_cart` cookie backed by `window.localStorage` (read lazily, never during render; see [Cart storage](#cart-storage)). `null`: in memory only. Any `{ getItem, setItem, removeItem }` works.                                                 |
 
 Everything under one provider shares one cart: a header badge and the cart
 page see the same state. The cart state is keyed by `storeId` only: a new
@@ -59,7 +66,7 @@ Each returns `{ data, error, isLoading, refetch }`. Every read has its own
 `AbortSignal`: changing a parameter or unmounting cancels the previous
 read, and a stale answer never replaces a newer one.
 
-| Hook                  | SDK call                | Notes                                                                                          |
+| Hook                  | Client call             | Notes                                                                                          |
 | --------------------- | ----------------------- | ---------------------------------------------------------------------------------------------- |
 | `useStore()`          | `store.get()`           | Currency, theme, `company`, `checkoutChallenge`.                                               |
 | `useCategories()`     | `categories.list()`     | The category tree.                                                                             |
@@ -77,24 +84,14 @@ function Category({ slug }: { slug: string }) {
 ```
 
 In the Next.js App Router, prefer reading the catalog **on the server**
-with the SDK directly (cacheable, no `Origin`); the hooks are for client
+with `@konfiqo/client/commerce` directly (cacheable, no `Origin`); the hooks are for client
 components.
 
-## Blog
-
-Read posts with `client.blog.list()` and `client.blog.get(slug)` on the
-server, and render the body with `renderContent`. The `tree` of a post is
-the same tree that `<Content>` renders.
-
-```tsx
-import { renderContent } from '@konfiqo/storefront-react';
-
-const post = await client.blog.get(slug);
-return <article>{renderContent(post.tree)}</article>;
-```
-
-`renderContent` needs a `<StorefrontProvider>` for the default components
-(`ProductGrid`, `Image` and others).
+`useResource(key, deps, fetcher)` is the building block of these hooks
+(and of `<Content>` in `@konfiqo/web/react`): it calls
+`fetcher(signal)` whenever `key` or `deps` (compared by identity, e.g. the
+client) changes, reads nothing while `key` is `null`, and returns the same
+`ResourceResult<T>` (`{ data, error, isLoading, refetch }`).
 
 ## `useCart()`
 
@@ -112,6 +109,10 @@ const {
   setCustomer, // (CustomerInput) => Promise<Cart>
   setAddress, // ({ shipping, billing? }) => Promise<Cart>
   setShippingOption, // (optionId) => Promise<Cart>
+  applyCode, // (code) => Promise<Cart>. One coupon code per cart; refused: coupon_invalid
+  removeCode, // () => Promise<Cart>
+  applyGiftCard, // (code) => Promise<Cart>. One gift card per cart; refused: gift_card_invalid
+  removeGiftCard, // () => Promise<Cart>
   shippingOptions, // (options?) => Promise<ShippingOptionList>, { items: [] } without a cart
   refresh, // () => Promise<void>. Reads the cart again
   reset, // () => void. Forgets the cart (e.g. after its order is paid)
@@ -189,7 +190,7 @@ const result = await checkout({ agreementsHash, turnstileToken }); // CheckoutRe
   `client.carts.agreements(cartId)`, show them, and pass the hash. On
   `agreements_changed`, load them again, show the new texts and call
   `checkout()` with the new hash (see "Legal texts and agreements" in the
-  SDK README).
+  [`@konfiqo/client` README](https://github.com/Konfiqo/client-sdk/tree/main/packages/client#readme)).
   Without a cart it rejects with `checkout_incomplete`
   (`details.missing: ['lines']`) without a request. A second call while one
   is in flight returns the same promise.
@@ -201,7 +202,7 @@ const result = await checkout({ agreementsHash, turnstileToken }); // CheckoutRe
 - **Keep `result.token`.** It is returned only once (by the checkout that
   placed the order) and is the buyer's only key to `useOrder`. Build the
   order status URL from it; do not log it or send it to analytics.
-- **Errors** are typed (switch on `error.code`; see the SDK README):
+- **Errors** are typed (switch on `error.code`; see [`@konfiqo/client` README](https://github.com/Konfiqo/client-sdk/tree/main/packages/client#readme)):
 
   ```tsx
   if (isStorefrontError(error)) {
@@ -225,69 +226,13 @@ const result = await checkout({ agreementsHash, turnstileToken }); // CheckoutRe
   }
   ```
 
-## `<PaymentForm>`
+`useCheckoutAttempts()` returns the number of settled checkout calls under
+the provider (`0` outside one). `<CheckoutChallenge>` in
+`@konfiqo/web/react` uses it to reset its widget after every attempt.
 
-```tsx
-{
-  result && (
-    <PaymentForm
-      presentation={result}
-      onClosed={(page) => router.push(orderStatusUrl)}
-      onUnsupported={() => setFallback(true)}
-      onError={() => setFallback(true)}
-      className="payment"
-    />
-  );
-}
-```
-
-Presents payment with the SDK's `mountPayment`: the provider's embedded
-form inside the `<div>` (its scripts run once, including under React
-Strict Mode, which mounts effects twice), a top-level redirect (`redirect`), or
-`onClosed(page)` (`closed`: `paid`, `cancelled`, `processing`, …). The form
-is removed on unmount.
-
-- Pass the **unmodified result of `checkout()`**. Never build a
-  presentation, `embed` or redirect `url` from user input, URL parameters
-  or storage: the embedded content runs as script.
-- Card data goes from the provider's form to the provider; it never
-  touches your code. Never put a Konfiqo secret (a storefront key, an API
-  key) in client code; the browser only ever needs the publishable key.
-
-## `<CheckoutChallenge>`
-
-When `store.checkoutChallenge` is set, checkout needs a Cloudflare
-Turnstile token:
-
-```tsx
-const { data: store } = useStore();
-const [token, setToken] = useState<string | null>(null);
-// agreementsHash: from client.carts.agreements(cartId), accepted by the buyer
-const { checkout } = useCheckout();
-
-<CheckoutChallenge
-  siteKey={store?.checkoutChallenge?.siteKey}
-  onToken={setToken}
-  onExpired={() => setToken(null)}
-  onError={() => setChallengeFailed(true)}
-/>
-<button
-  disabled={!!store?.checkoutChallenge && !token}
-  onClick={() => checkout({ agreementsHash, turnstileToken: token })}
->
-  {t('checkout.pay')}
-</button>
-```
-
-- Uses the SDK's `renderTurnstile` (Cloudflare's official script, loaded
-  once; a failed load can be retried by mounting again). Without a
-  `siteKey` it renders an empty `<div>`.
-- Tokens are **single-use**: under the provider the widget resets itself
-  after every settled `useCheckout()` call and calls `onExpired` (drop the
-  token; a new one arrives through `onToken`). To reset it yourself, use a
-  ref: `ref.current.reset()`.
-- On your own domain, it must be in the store's domains / allowed origins
-  and in the widget's hostname list (see the SDK README).
+Present `result` with `<PaymentForm>` from `@konfiqo/web/react`, and render
+`<CheckoutChallenge>` from there when `store.checkoutChallenge` is set
+([`@konfiqo/web` README](https://github.com/Konfiqo/client-sdk/tree/main/packages/web#readme)).
 
 ## `useAccount()`
 
@@ -301,7 +246,7 @@ const { account, status, error, refresh } = useAccount();
 `updateProfile`, `saveAddresses`); call `refresh()` after each. A failure
 other than 401 (network, timeout) sets `error` and keeps the last account.
 The session is an HttpOnly cookie: use a same-origin `baseUrl`. For
-server-side calls forward the buyer's `cookie` (see the SDK README).
+server-side calls forward the buyer's `cookie` (see [`@konfiqo/client` README](https://github.com/Konfiqo/client-sdk/tree/main/packages/client#readme)).
 
 ## `useOrder(orderId, token, { pollUntilFinal })`
 
@@ -348,118 +293,7 @@ await cancel(returnId);
 - A call while another is in flight returns that call's promise, so a double
   click sends one request. `pending` is true meanwhile.
 - `onDone` runs after a success. Show the form from `order.returnable` and
-  `order.returns` (see the SDK README).
-
-## Consent, analytics and ad pixels
-
-Logic only: you build the banner, the preferences panel and the footer
-link yourself.
-
-```tsx
-'use client';
-import {
-  AdPixelsLoader,
-  AnalyticsTracker,
-  ConsentProvider,
-  recordConsent,
-} from '@konfiqo/storefront-react';
-import { cookiesForHost } from '@konfiqo/storefront-sdk';
-import { usePathname } from 'next/navigation';
-
-// `pixels` and `defaultDomain` come from a server component:
-// pixelsForHost(store.adPixels, onDefaultDomain(host, defaultSuffix)).
-export function Tracking({
-  store,
-  baseUrl,
-  publishableKey,
-  pixels,
-  defaultDomain,
-}) {
-  const pathname = usePathname();
-  return (
-    <ConsentProvider
-      cookies={cookiesForHost(store.cookies ?? [], defaultDomain)}
-      version={store.consentVersion ?? ''}
-      onDecision={recordConsent}
-    >
-      <AnalyticsTracker
-        baseUrl={baseUrl}
-        publishableKey={publishableKey}
-        pathname={pathname}
-      />
-      <AdPixelsLoader
-        pixels={pixels}
-        hostOnly={defaultDomain}
-        currency="EUR"
-        pathname={pathname}
-      />
-      {/* your banner and panel, built on useConsent() */}
-    </ConsentProvider>
-  );
-}
-```
-
-- **Consent.** `ConsentProvider` keeps the shopper's choice in the strictly
-  necessary `_consent` cookie, per consent version. `useConsent()` gives
-  `needed`, `showBar`, `panelOpen`, `categories`, `cookies`, `stored`,
-  `known`, `open()`, `close()` and `decide(granted)`. `onDecision` receives
-  a `ConsentRecord` for every decision; an error it throws is ignored.
-  When the panel closes, focus returns to the element that opened it, or
-  to the element with id `main` when there is none (give your main
-  content `id="main"` and `tabIndex={-1}`).
-- **Store analytics.** `AnalyticsTracker` configures `track` and sends a
-  `page_view` for each new `pathname`. Call
-  `track('product_view', { productId })`,
-  `track('add_to_cart', { productId })` or
-  `track('checkout_start')` from your pages. Events are batched, never
-  throw, and are not sent from the store editor's preview tab. Each batch
-  states whether the shopper granted `analytics`.
-- **Ad pixels.** `AdPixelsLoader` loads Meta, TikTok and Google only under
-  a `marketing` grant for the current consent version, stops them and
-  clears their cookies on withdrawal, and reports a page view per
-  `pathname`. Report shop events with `firePixel`:
-  `{ name: 'view_item', productId, variantId?, priceMinor }`,
-  `{ name: 'add_to_cart', productId, variantId, priceMinor, quantity }`,
-  `{ name: 'begin_checkout', valueMinor }` and
-  `{ name: 'purchase', orderId, valueMinor, items }` (item `id` is the
-  variant id). Ids follow the product feed rows: pass `variantId` as soon
-  as a variant is chosen; before that, `view_item` names the product as a
-  `product_group`. Prices are in minor units, in the `currency` given to
-  `AdPixelsLoader` (ISO 4217, default `'TRY'`). Events fired before the
-  shopper's choice is read (for example from a mount effect during
-  hydration) are held, up to 20. They are copied when held, so later
-  changes to the object you passed do not alter them. The first
-  configuration sends them if it carries a `marketing` grant; otherwise
-  they are dropped, and a later grant does not send them.
-- **Which pixels and cookies a host may use.** On a default store domain,
-  filter with the SDK's `onDefaultDomain`, `pixelsForHost` and
-  `cookiesForHost`. They are server-safe, so call them in server
-  components; this package is client-only.
-- **Pages that carry buyer secrets.** The order-status page
-  (`/orders/{id}?token=…`) and the cart-recovery link
-  (`/cart/recover?t=…`) carry a secret in the URL. Analytics sends
-  `/orders/:id` with no query there, and sends no query on
-  `/cart/recover`. Pixels load no script and send no event on either path
-  (`onSecretPage(path)`). These paths are fixed: serve your order-status
-  and cart-recovery pages only at `/orders/…` and `/cart/recover`, or do
-  not render `AnalyticsTracker` and `AdPixelsLoader` (and do not call
-  `track` or `firePixel`) on them. Open these pages with a full page load
-  (`location.assign` or `location.replace`), never a client-side route
-  change: pixel scripts already loaded on the previous page read the full
-  URL (GA4 history page views, Meta automatic events) and would send the
-  secret.
-- **Hardening for pixels loaded on an earlier page.** Meta is loaded with
-  `fbq('set', 'autoConfig', false, pixelId)` before `fbq('init', pixelId)`,
-  so Meta sends no automatic button-click or page-metadata events. Every
-  Google `config` call and every Google event the SDK sends carries an
-  explicit `page_location` that is the current page URL with the `token`
-  query parameter removed, and with the whole query string and fragment
-  removed on the secret pages above. Each event reads the URL again, so it
-  is right after a client-side route change. `scrubbedLocation()` returns
-  that URL.
-- **Tests.** `resetAnalytics()` and `resetPixels()` forget the module
-  state between tests. They are for tests only; do not call them in
-  production code.
+  `order.returns` (see [`@konfiqo/client` README](https://github.com/Konfiqo/client-sdk/tree/main/packages/client#readme)).
 
 ## Next.js App Router
 
@@ -470,7 +304,7 @@ export function Tracking({
   ```tsx
   // app/providers.tsx
   'use client';
-  import { StorefrontProvider } from '@konfiqo/storefront-react';
+  import { StorefrontProvider } from '@konfiqo/react';
 
   export function Providers({
     storeId,
@@ -495,9 +329,13 @@ export function Tracking({
   }
   ```
 
-- Read the catalog in server components with the SDK; use the hooks for
+- Read the catalog in server components with `@konfiqo/client/commerce`; use the hooks for
   the cart, checkout and the order status page (they run in the buyer's
   browser, whose origin must be in the store's `allowedOrigins`).
 - On the server render, `useCart()` reports `status: 'idle'` and no cart;
   the saved cart is read after hydration. Render a neutral badge until
   `status === 'ready'` to avoid a layout jump.
+
+## License
+
+MIT

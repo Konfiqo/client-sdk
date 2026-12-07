@@ -1,0 +1,249 @@
+# Changelog
+
+## 0.13.0
+
+First release as `@konfiqo/client`, which replaces `@konfiqo/storefront-sdk`
+(0.12.1 is its last release). A restructure only: no behaviour change.
+Function and type names, signatures, header names, cookie names, storage
+keys, error codes and wire formats are the same as in 0.12.1.
+
+- The Storefront API client, its models and errors, money formatting and
+  cart-id storage move to `@konfiqo/client/commerce`.
+- `SDK_VERSION` moves to the `@konfiqo/client` root.
+- New root names: `KonfiqoError`, the base class of every client error
+  (`StorefrontError` extends it), and `createTransport`, the request core,
+  with its types `Transport`, `TransportOptions`, `TransportCallOptions`,
+  `TransportFlags`, `TransportErrors` and `TransportMethod`.
+  `DEFAULT_TIMEOUT_MS` is exported by the root and by `/commerce` (one
+  binding).
+- The browser helpers move to `@konfiqo/web`: `mountPayment`,
+  `loadTurnstile`, `renderTurnstile`, `TURNSTILE_SCRIPT_URL` and their
+  types.
+- `@konfiqo/storefront-react` is replaced by `@konfiqo/react` (hooks) and
+  `@konfiqo/web/react` (components). `@konfiqo/react` adds two exports,
+  `useResource` and `useCheckoutAttempts`.
+- Releases are tagged `vX.Y.Z` (was `sdk-vX.Y.Z`) and publish
+  `@konfiqo/client`, `@konfiqo/react` and `@konfiqo/web` together.
+
+## 0.12.1
+
+- `CouponReason` gains `min_quantity`: an entered code's quantity campaign has
+  fewer eligible units in the cart than its group size.
+
+## 0.12.0
+
+- New `carts.applyGiftCard(cartId, code, options?)`
+  (`PUT /v1/carts/:id/gift-card`) and `carts.removeGiftCard(cartId, options?)`
+  (`DELETE`): enter or remove a gift card; one card per cart, a second
+  replaces the first.
+- New error code `gift_card_invalid` (422): `details.reason` is `unknown`,
+  `expired`, `empty` or `inactive` (`GiftCardReason`).
+- `Cart` and `Order` gain `giftCardMinor` (the card's share of the total),
+  `amountDueMinor` (`totalMinor - giftCardMinor`, what is paid by card) and
+  `giftCardLast4`. `totalMinor` is unchanged: a gift card is a payment, not a
+  discount. Absent on older APIs: read as 0 / `totalMinor` / null.
+- The `cart_changed` details gain `giftCardMinor`, `amountDueMinor` and
+  `giftCardReason` (`GiftCardReason | null`: why the card no longer pays).
+- The `CartAgreements` `quote` gains `giftCardMinor`, `amountDueMinor`,
+  `giftCardLast4` and `giftCardReason` (`GiftCardReason | null`: why the
+  cart's card pays nothing now; absent: null).
+- `Store` gains `hasGiftCards`: offer the gift card field only when true.
+  Absent on older APIs: read as `false`.
+- New type `GiftCardReason`.
+- The new `Cart`, `Order`, `AgreementsQuote` and `Store` fields are required
+  in the types, so hand-built fixtures of these types need them.
+
+## 0.11.0
+
+- `CustomerInput` gains `invoice` (`InvoiceInput`: `{ kind: 'person' }` or
+  `{ kind: 'company', title, taxNumber?, taxOffice }`). Omitted means a person
+  invoice. `identityNumber` is required (and checksum-validated) for a person
+  invoice only; leave it out for a company invoice. A company `taxNumber`
+  may be left out when the cart already holds a VKN for a company invoice
+  (the service keeps it); without one it is required.
+- `Store` gains `companyInvoice` (offer the company invoice only when true;
+  absent on older APIs: `false`) and `pricesIncludeTax` (`false` on a
+  net-price store: show "+ KDV"; absent: `true`). A company invoice on a
+  store without it is refused at `invoice` (400 `invalid_request` on
+  `setCustomer`, 422 `invalid_buyer_details` with `field: 'invoice'` on
+  checkout). `BuyerDetailField` gains `'invoice'` and `'invoice.taxNumber'`
+  (the payment provider refused the VKN).
+- `CartCustomer` gains `invoice` (`CartInvoice`): a company shows
+  `taxNumberLast4`, never the full VKN. Absent on older APIs: read as
+  `{ kind: 'person' }`.
+- `Cart` gains `taxMinor` and `pricesIncludeTax`; `CartLine` gains `taxMinor`.
+  On net prices (`pricesIncludeTax: false`) KDV is added on top and
+  `totalMinor` includes it. Absent on older APIs: read as 0 / `true`.
+- `Order` gains `taxMinor` and `pricesIncludeTax`; `AgreementsQuote` and the
+  `cart_changed` details gain them too. Same defaults.
+- New 400 `invalid_request` paths: `invoice.taxNumber`, `invoice.title`,
+  `invoice.taxOffice` (and `identityNumber` for a failed checksum).
+  `CheckoutMissing` gains `'invoice.taxNumber'`.
+
+## 0.10.0
+
+- New `carts.applyCode(cartId, code, options?)` (`PUT /v1/carts/:id/coupon`)
+  and `carts.removeCode(cartId, options?)` (`DELETE`): enter or remove a
+  coupon code; one code per cart, a second replaces the first.
+- New error code `coupon_invalid` (422): `details.reason` is `unknown` or
+  `used_up`.
+- `Cart` gains `discountMinor`, `shippingDiscountMinor`,
+  `appliedCampaigns` (`AppliedCampaign[]`), `pendingCampaigns`
+  (`PendingCampaign[]`), `couponCode` and `codeReason` (`CouponReason | null`:
+  why the entered code does not apply). `CartLine` gains `discountMinor`.
+  `totalMinor` is now `subtotal - discount + shipping - shippingDiscount`.
+  Absent on older APIs: read as 0 / `[]` / null.
+- `Order` gains `discountMinor`, `shippingDiscountMinor` and
+  `appliedCampaigns`; `OrderLine` gains `discountMinor`. Same defaults.
+- The `cart_changed` details gain `discountMinor`, `shippingDiscountMinor`,
+  `appliedCampaigns`, `pendingCampaigns` and `codeReason`; its `lines` carry
+  `discountMinor`.
+- `CartAgreements` gains `quote` (`AgreementsQuote`: `subtotalMinor`,
+  `discountMinor`, `shippingMinor`, `shippingDiscountMinor`, `totalMinor`,
+  `appliedCampaigns`, `pendingCampaigns`, `codeReason`): the totals for this
+  buyer, with first-order and per-customer conditions evaluated. Show them at
+  the review step. Null on older APIs; missing fields read as 0 / `[]` /
+  null.
+- `Store` gains `hasCodeCampaigns`: offer the code field only when true.
+  Absent on older APIs: read as `true`, so the field stays.
+- A code found no longer usable at checkout stays on the cart with
+  `codeReason` `used_up` or `unknown` until a code is applied again.
+- New types `CouponReason`, `AppliedCampaign`, `PendingCampaign` and
+  `AgreementsQuote`.
+- The new `Cart`, `CartLine`, `Order`, `OrderLine`, `CartAgreements` and
+  `Store` fields are required in the types, so hand-built fixtures of these
+  types need them.
+
+## 0.9.0
+
+- New `orders.createReturn(orderId, token, { lines, note? }, options?)`: opens
+  a return (`POST /v1/orders/:id/returns`). Each line is `{ lineId, quantity,
+reason }`; `reason` is `changedMind`, `defective`, `wrongItem`,
+  `notAsDescribed` or `other` (`ReturnReason`). The order token goes in the
+  JSON body, never in the URL.
+- New `orders.cancelReturn(orderId, returnId, token, options?)`: withdraws a
+  return that is `requested` or `approved`.
+- `Order.returnable` (`OrderReturnable`: `eligible`, `reason`, `deadline`) says
+  whether a return can be opened now. `Order.returns` lists the order's
+  returns (`OrderReturn`, `ReturnStatus`). `OrderLine.id` is the `lineId` to
+  send, and `OrderLine.returnableQuantity` is how many units can still be
+  returned. All four are absent on older APIs: treat them as not eligible,
+  no returns and 0.
+- New error codes `invalid_return` (400), `return_not_allowed` (409) and
+  `return_not_found` (404). `return_not_allowed` carries `details.reason`
+  (`ReturnBlock`: `unpaid`, `refunded`, `cancelled`, `window_closed`,
+  `open_return`, `too_many_returns`, `nothing_left`). The reason is absent
+  when a cancel is refused because the return is no longer open.
+
+## 0.8.0
+
+- `Store.marketingConsent` (`MarketingConsentText`): the consent text to show
+  next to an unticked box, with its `version`. Absent on older APIs: treat as
+  null.
+- `CustomerInput.marketingConsent` and `CustomerInput.consentTextVersion`.
+  Never pre-tick the box. With a tick, send the `version` that
+  `store.marketingConsent` served; a missing or unknown version is refused as
+  `invalid_request` with `path: "consentTextVersion"`.
+- New client option `buyerUserAgent` and `BUYER_USER_AGENT_HEADER`: the
+  buyer's user agent, sent as `x-konfiqo-buyer-user-agent` only with
+  `serverKey` or `trustedStorefrontKey`, and ignored without one.
+
+## 0.7.0
+
+- **Breaking:** `Store.legal` (and `StoreLegal`) is removed. Legal texts
+  come from `getContent(key)` with the keys in the new `LEGAL_KEYS`
+  (`legal.kvkk`, `legal.privacy`, `legal.preliminary-information`,
+  `legal.distance-sales`, `legal.returns`, `legal.cookies`; type
+  `LegalKey`).
+- **Breaking:** `carts.checkout` requires `agreementsHash` and sends it as
+  the JSON body `{ agreementsHash }`.
+- New `carts.agreements(cartId)`: the order documents filled in for the
+  cart plus their hash (`CartAgreements`, `LegalDocument`). Show them,
+  then pass the hash to checkout.
+- New `REOPEN_AGREEMENTS_HASH`: pass it to `carts.checkout` to re-open a
+  pending payment on an `ordered` cart, where `carts.agreements` answers
+  `cart_read_only`. After a declined payment, checkout answers
+  `agreements_changed`; load the agreements again and ask the buyer to
+  accept them.
+- `Order.agreements` holds the documents the buyer accepted.
+- New `blog.list({ page?, pageSize? })` and `blog.get(slug)` with the types
+  `BlogPostSummary`, `BlogPost` and `BlogPostList`. An unknown post rejects
+  with the new code `blog_post_not_found`.
+- `Store.company` (`StoreCompany`): title, address, tax office, tax number,
+  MERSIS number and KEP address.
+- New error codes `legal_not_confirmed`, `agreements_changed` and
+  `cart_incomplete` (all 409).
+- Released together with `@konfiqo/storefront-react` 0.7.0.
+
+## 0.6.2
+
+- `SDK_VERSION` is `'0.6.2'`; nothing else changed. Released together
+  with `@konfiqo/storefront-react` 0.6.2.
+
+## 0.6.1
+
+- `SDK_VERSION` is `'0.6.1'`; nothing else changed. Released together
+  with `@konfiqo/storefront-react` 0.6.1, which sends pixel events fired
+  before the pixels are configured.
+
+## 0.6.0
+
+- Server-safe host helpers for cookie consent and ad pixels:
+  `onDefaultDomain(host, suffix)`, `pixelsForHost(adPixels, defaultDomain)`
+  and `cookiesForHost(cookies, defaultDomain)`. They use no browser API, so
+  server components can call them.
+- Released together with `@konfiqo/storefront-react` 0.6.0, which adds
+  cookie consent, store analytics and ad-pixel logic for custom
+  storefronts. Pixel event ids there follow the product feed rows (variant
+  ids; the product as `product_group` before a variant is chosen).
+
+## 0.5.0
+
+- Line personalization. `Product.personalization?` (`ProductPersonalization`:
+  `label`, `required`, `minLength`, `maxLength`), `AddLineInput.personalization?`
+  and `OrderLine.personalization?` are optional. `CartLine.id`,
+  `CartLine.personalization` and `CartLine.personalizationValid` are
+  required: they need a Konfiqo commerce API that returns them (released with
+  this version), and code that builds `CartLine` fixtures must add them. Also
+  the `invalid_personalization` error
+  code (`details.lineIds?` on the checkout 409). `carts.updateLine` /
+  `carts.removeLine` take a line id (`CartLine.id`); a variant id still
+  matches a line without text.
+
+## 0.4.0
+
+First release on npm. Every addition is an optional field (absent from
+older API versions), so 0.3.0 code compiles unchanged.
+
+- Store types for cookie consent, all optional (absent from older API
+  versions): `Store.cookies?: CookieInfo[]` (the cookies the store uses;
+  empty when it uses no optional cookie), `Store.consentVersion?: string`
+  (version of the optional cookie set; '' when none) and
+  `StoreLegal.cookies?: string | null` (the cookie policy text). New
+  exported types `CookieInfo` (`name`, `category`, `purpose`,
+  `durationDays`) and `CookieCategory` (`'necessary' | 'analytics' |
+'marketing'`).
+- `CookieInfo.customDomainOnly?: boolean`: the cookie is set only on a custom
+  store domain (Meta and TikTok); leave it out of the banner and policy on a
+  default domain.
+- Ad pixels: `Store.adPixels?: AdPixels` (the store's public pixel ids:
+  `meta.pixelId`, `tiktok.pixelId`, `google.ga4Id` / `adsId` /
+  `adsConversionLabel`; load them only after `marketing` consent) and
+  `Store.defaultDomainSuffix?: string` (the default domains' suffix; on a
+  host under it Meta and TikTok are not loaded).
+- `OrderLine.productId?: string | null`: the line's product id, the item id
+  ad pixels and analytics report.
+
+## 0.3.0
+
+- The cart id is kept in a first-party cookie, `__Host-konfiqo_cart` (Secure,
+  Path=/, SameSite=Lax), as a JSON map keyed by `cartIdKey(storeId)`, so a
+  storefront built by the seller on the store domain shares the cart with
+  the hosted checkout. Exports `cartIdKey` and the `CookieJar` type.
+- Store content: `getContent(key)` returns a Markdoc tree for the React
+  `<Content>` component.
+- `SDK_VERSION` is `0.3.0`.
+
+## 0.2.0
+
+- Initial public release of the typed Storefront API client.

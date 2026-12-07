@@ -14,7 +14,7 @@ import {
   type RequestOptions,
   type ShippingOptionList,
   type StorefrontClient,
-} from '@konfiqo/storefront-sdk';
+} from '@konfiqo/client/commerce';
 
 /**
  * An error a hook reports: a {@link StorefrontError} (narrow with

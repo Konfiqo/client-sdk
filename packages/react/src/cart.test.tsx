@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { cartIdKey, type StorefrontClient } from '@konfiqo/storefront-sdk';
+import { cartIdKey, type StorefrontClient } from '@konfiqo/client/commerce';
 import { StorefrontProvider } from './provider';
 import { defaultCartStorage } from './cart-store';
 import { useCart } from './use-cart';

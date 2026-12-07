@@ -4,7 +4,7 @@ import {
   cartIdKey,
   isStorefrontError,
   type CheckoutResult,
-} from '@konfiqo/storefront-sdk';
+} from '@konfiqo/client/commerce';
 import { useCart } from './use-cart';
 import { useCheckout, type UseCheckoutResult } from './use-checkout';
 import {

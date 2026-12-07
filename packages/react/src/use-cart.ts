@@ -8,7 +8,7 @@ import type {
   RequestOptions,
   ShippingOptionList,
   UpdateLineInput,
-} from '@konfiqo/storefront-sdk';
+} from '@konfiqo/client/commerce';
 import type { CartSnapshot } from './cart-store';
 import { useStorefrontContext } from './provider';
 

@@ -27,7 +27,7 @@ const toError = (e: unknown): StorefrontHookError =>
  * Reads `fetcher` whenever `key` changes (null = nothing to read). Each
  * read has its own AbortSignal, aborted when the key changes or the
  * component unmounts, so a stale answer never replaces a newer one.
- * Internal.
+ * A building block for the web package's `<Content>`.
  */
 export function useResource<T>(
   key: string | null,

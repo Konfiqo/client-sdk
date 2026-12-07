@@ -3,7 +3,7 @@ import { defineConfig } from 'tsup';
 export default defineConfig({
   entry: ['src/index.ts'],
   format: ['esm', 'cjs'],
-  // The SDK stays an import (never inlined) in both the code and the
+  // The client stays an import (never inlined) in both the code and the
   // `.d.ts`, so consumers get its published types, not its sources.
   dts: { resolve: false },
   clean: true,
@@ -13,7 +13,7 @@ export default defineConfig({
     'react',
     'react-dom',
     'react/jsx-runtime',
-    '@konfiqo/storefront-sdk',
-    '@markdoc/markdoc',
+    '@konfiqo/client',
+    '@konfiqo/client/commerce',
   ],
 });

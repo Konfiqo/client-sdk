@@ -7,7 +7,7 @@ import {
   type StorefrontClient,
   type StorefrontErrorCode,
   type StorefrontErrorDetails,
-} from '@konfiqo/storefront-sdk';
+} from '@konfiqo/client/commerce';
 import { StorefrontProvider } from './provider';
 
 /** A StorefrontClient whose every method is a vi.fn (rejecting by default). */

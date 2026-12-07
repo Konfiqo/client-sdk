@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { isStorefrontError, type Account } from '@konfiqo/storefront-sdk';
+import { isStorefrontError, type Account } from '@konfiqo/client/commerce';
 import type { StorefrontHookError } from './cart-store';
 import { useStorefrontContext } from './provider';
 

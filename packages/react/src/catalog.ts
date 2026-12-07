@@ -4,7 +4,7 @@ import type {
   ProductListQuery,
   ProductPage,
   Store,
-} from '@konfiqo/storefront-sdk';
+} from '@konfiqo/client/commerce';
 import { useStorefrontContext } from './provider';
 import { useResource, type ResourceResult } from './use-resource';
 

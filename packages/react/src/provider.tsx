@@ -11,7 +11,7 @@ import {
   type CartIdStorage,
   type StorefrontClient,
   type StorefrontClientOptions,
-} from '@konfiqo/storefront-sdk';
+} from '@konfiqo/client/commerce';
 import { CartStore, defaultCartStorage } from './cart-store';
 
 /** Client options the provider accepts: no secret keys, no buyer IP or user agent. */

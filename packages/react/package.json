@@ -1,7 +1,7 @@
 {
-  "name": "@konfiqo/storefront-react",
-  "version": "0.12.1",
-  "description": "React hooks and components for the Storefront SDK.",
+  "name": "@konfiqo/react",
+  "version": "0.13.0",
+  "description": "React hooks for the Konfiqo commerce client.",
   "license": "MIT",
   "keywords": [
     "storefront",
@@ -11,14 +11,14 @@
     "hooks",
     "konfiqo"
   ],
-  "homepage": "https://github.com/Konfiqo/storefront-sdk/tree/main/packages/react#readme",
+  "homepage": "https://github.com/Konfiqo/client-sdk/tree/main/packages/react#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Konfiqo/storefront-sdk.git",
+    "url": "git+https://github.com/Konfiqo/client-sdk.git",
     "directory": "packages/react"
   },
   "bugs": {
-    "url": "https://github.com/Konfiqo/storefront-sdk/issues"
+    "url": "https://github.com/Konfiqo/client-sdk/issues"
   },
   "type": "module",
   "sideEffects": false,
@@ -55,20 +55,17 @@
     "test": "vitest run"
   },
   "peerDependencies": {
-    "@konfiqo/storefront-sdk": "^0.12.0",
+    "@konfiqo/client": "0.13.0",
     "react": ">=18"
   },
   "devDependencies": {
-    "@konfiqo/storefront-sdk": "^0.12.0",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.0",
     "jsdom": "^26.1.0",
     "react": "^19.2.4",
-    "react-dom": "^19.2.4"
-  },
-  "dependencies": {
-    "@markdoc/markdoc": "^0.5.14"
+    "react-dom": "^19.2.4",
+    "@konfiqo/client": "0.13.0"
   }
 }

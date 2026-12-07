@@ -1,5 +1,5 @@
 {
-  "name": "konfiqo-storefront-sdk",
+  "name": "konfiqo-client-sdk",
   "private": true,
   "workspaces": [
     "packages/*"
@@ -11,8 +11,9 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint . && prettier --check .",
     "test": "npm run test --workspaces --if-present",
-    "build": "npm run build -w packages/sdk && npm run build -w packages/react",
-    "format": "prettier --write ."
+    "build": "npm run build -w packages/client && npm run build -w packages/react && npm run build -w packages/web",
+    "format": "prettier --write .",
+    "test:parity": "vitest run --config test/vitest.config.ts"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",

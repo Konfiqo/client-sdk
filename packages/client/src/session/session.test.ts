@@ -280,3 +280,153 @@ describe('createSession', () => {
     expect(await store.get()).toBeNull();
   });
 });
+
+/** A promise and the function that resolves it. */
+function gate() {
+  let open!: () => void;
+  const opened = new Promise<void>((r) => (open = r));
+  return { open, opened };
+}
+const tick = () => new Promise((r) => setTimeout(r, 10));
+const formOf = (body: string | undefined) =>
+  Object.fromEntries(new URLSearchParams(body));
+
+describe('refresh races', () => {
+  it('the loser of a race between two sessions on one store keeps the winner tokens', async () => {
+    const store = memoryTokenStore();
+    await store.set(live(1));
+    const winner = gate();
+    const loser = gate();
+    let n = 0;
+    const { fetch, calls } = mockFetch(async () => {
+      // Identity rotates rt-1 once; the second use is a reuse.
+      if (++n === 1) {
+        await winner.opened;
+        return tokenResponse(2);
+      }
+      await loser.opened;
+      return json({ error: 'invalid_grant', error_description: 'x' }, 400);
+    });
+    const make = async () =>
+      createSession({
+        issuer: ISSUER,
+        clientId: 'app-1',
+        tokenStore: store,
+        dpop: await webCryptoDpopSigner(),
+        fetch,
+      });
+    const [a, b] = [await make(), await make()];
+    const pa = a.refresh();
+    const pb = b.refresh();
+    await tick();
+    expect(calls.map((c) => formOf(c.body).refresh_token)).toEqual([
+      'rt-1',
+      'rt-1',
+    ]);
+    winner.open();
+    await pa;
+    loser.open();
+    await expect(pb).resolves.toBeUndefined();
+    expect(await store.get()).toMatchObject({
+      accessToken: 'at-2',
+      refreshToken: 'rt-2',
+    });
+  });
+
+  it('stays signed out when cleared during a refresh, and revokes the new token', async () => {
+    const g = gate();
+    const { session, store, calls } = await setup(async (call) => {
+      if (call.url === `${ISSUER}/oauth2/revoke`) return json({});
+      await g.opened;
+      return tokenResponse(2);
+    });
+    const p = session.refresh().catch((e: unknown) => e);
+    await tick();
+    await session.clear();
+    g.open();
+    expect(await p).toMatchObject({ code: 'session_expired' });
+    expect(await store.get()).toBeNull();
+    await tick();
+    const revoke = calls.find((c) => c.url === `${ISSUER}/oauth2/revoke`);
+    expect(formOf(revoke?.body)).toMatchObject({ token: 'rt-2' });
+  });
+
+  it('clears on invalid_grant when the refused token is still stored', async () => {
+    const { session, store } = await setup(() =>
+      json({ error: 'invalid_grant', error_description: 'x' }, 400),
+    );
+    await expect(session.refresh()).rejects.toMatchObject({
+      code: 'session_expired',
+      status: 400,
+    });
+    expect(await store.get()).toBeNull();
+  });
+
+  it('keeps the tokens on a 429 or another 4xx and throws a retryable error', async () => {
+    for (const [status, body] of [
+      [429, { error: 'slow_down', error_description: 'x' }],
+      [400, { error: 'invalid_dpop_proof', message: 'x' }],
+      [400, { error: 'invalid_request', error_description: 'x' }],
+    ] as const) {
+      const { session, store } = await setup(() => json(body, status));
+      const err = await session.refresh().catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(IdentityError);
+      expect(err).toMatchObject({ code: body.error, status });
+      expect(await store.get()).toMatchObject({ refreshToken: 'rt-1' });
+    }
+  });
+});
+
+describe('401 retry', () => {
+  const challenge = () =>
+    new Response(null, {
+      status: 401,
+      headers: { 'www-authenticate': 'DPoP error="invalid_token"' },
+    });
+
+  for (const [name, refused] of [
+    ['a DPoP challenge', challenge],
+    ['not_signed_in', () => json({ error: 'not_signed_in' }, 401)],
+    ['invalid_token', () => json({ error: 'invalid_token' }, 401)],
+  ] as const) {
+    it(`retries after a refresh on ${name}`, async () => {
+      const { transport, calls } = await setup((call) =>
+        isToken(call.url)
+          ? tokenResponse(2)
+          : call.headers.authorization === 'DPoP at-2'
+            ? json({ ok: true })
+            : refused(),
+      );
+      expect(await transport.request('POST', () => '/v1/a', {})).toEqual({
+        ok: true,
+      });
+      expect(calls.filter((c) => isToken(c.url))).toHaveLength(1);
+    });
+  }
+
+  it('surfaces any other 401 without a refresh', async () => {
+    const { transport, calls } = await setup((call) =>
+      isToken(call.url)
+        ? tokenResponse(2)
+        : json({ error: 'unauthorized', message: 'wrong key' }, 401),
+    );
+    await expect(transport.request('POST', () => '/v1/a', {})).rejects.toEqual(
+      new AreaError(401),
+    );
+    expect(calls).toHaveLength(1);
+  });
+});
+
+describe('Session surface', () => {
+  it('exposes only the session interface', async () => {
+    const { session } = await setup(() => json({}));
+    expect(Object.keys(session).sort()).toEqual([
+      'authorize',
+      'clear',
+      'clientId',
+      'issuer',
+      'refresh',
+      'signedIn',
+    ]);
+  });
+});

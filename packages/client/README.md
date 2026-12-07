@@ -883,12 +883,35 @@ await identity.signOut(); // revokes the refresh token, clears the store
   `authorization` and `dpop` headers for one request (`{}` when signed out),
   refreshing an access token that expires within 30 s first. Give the
   session as `auth` to `createTransport` and every request is signed; a
-  request answered 401 is sent again once after `session.refresh()`.
+  request refused as unauthenticated (401 with `WWW-Authenticate: DPoP …`,
+  or the code `not_signed_in` or `invalid_token`) is sent again once after
+  `session.refresh()`. Any other 401 is not retried.
 - **Refresh.** `session.refresh()` rotates the refresh token
-  (`POST /oauth2/token`); concurrent calls share one request. When identity
-  refuses it, the tokens are cleared and it throws `IdentityError`
-  `session_expired`: sign in again. When identity cannot be reached, the
-  tokens are kept (`network_error`, `timeout`).
+  (`POST /oauth2/token`); concurrent calls of one session share one
+  request. When identity refuses the stored refresh token
+  (`invalid_grant`, `invalid_client`), the tokens are cleared and it throws
+  `IdentityError` `session_expired`: sign in again. Any other failure (no
+  answer, a 429, another 4xx, a 5xx) keeps the tokens and throws identity's
+  error; try again later. A refresh still running when the session is
+  cleared or signed in again does not write its tokens.
+- **Lost responses.** Identity rotates the refresh token on every use. If
+  the answer is lost (the app was killed, the network dropped), the old
+  token stays stored; using it again within 10 seconds is refused without
+  harm, but later it counts as a reuse and identity revokes the whole
+  session: the user must sign in again.
+- **Several tabs or processes on one store.** Each `Session` coordinates
+  only its own refreshes. When a persistent store is shared (tabs,
+  workers), the loser of a refresh race keeps the winner's tokens instead
+  of signing out, but both send the same refresh token. Serialize refreshes
+  across contexts, for example with the Web Locks API:
+
+  ```ts
+  const session = createSession({ issuer, clientId, tokenStore, dpop });
+  const refresh = session.refresh.bind(session);
+  session.refresh = (rejected) =>
+    navigator.locks.request('acme-identity-refresh', () => refresh(rejected));
+  ```
+
 - **Settings.** `identity.startSettings()` and
   `identity.submitSettings(flow, step)` change an email or phone, re-verify
   or delete the account (`{method: 'delete_account', code}` also clears the

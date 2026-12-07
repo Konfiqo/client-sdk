@@ -33,8 +33,10 @@ export interface TransportFlags {
 /**
  * Signs requests for an end user (a `Session` of `@konfiqo/client` is one).
  * The transport asks for headers before each attempt and, when a request
- * that carried an `authorization` header is answered 401, refreshes once
- * and sends it again with new headers.
+ * that carried an `authorization` header is answered 401 as an
+ * authentication failure (`WWW-Authenticate: DPoP …`, or the error code
+ * `not_signed_in` or `invalid_token`), refreshes once and sends it again
+ * with new headers. Any other 401 is not retried.
  */
 export interface TransportAuth {
   /** Headers for one attempt; `{}` when signed out. */
@@ -112,6 +114,26 @@ export function isBrowserLike(): boolean {
     typeof document !== 'undefined' ||
     (typeof self !== 'undefined' && typeof g.importScripts === 'function')
   );
+}
+
+/**
+ * Error codes of a 401 that a fresh access token can fix: commerce answers
+ * `not_signed_in` before acting, identity `invalid_token`.
+ */
+const AUTH_FAILURE_CODES: ReadonlySet<string> = new Set([
+  'not_signed_in',
+  'invalid_token',
+]);
+
+/**
+ * Whether a 401 says the access token was not accepted (a DPoP challenge,
+ * or one of {@link AUTH_FAILURE_CODES}), so a refresh and one retry may
+ * help. Any other 401 is surfaced as is.
+ */
+function isAuthFailure(headers: Headers, body: unknown): boolean {
+  if (/^\s*dpop\b/i.test(headers.get('www-authenticate') ?? '')) return true;
+  const code = (body as { error?: unknown } | undefined)?.error;
+  return typeof code === 'string' && AUTH_FAILURE_CODES.has(code);
 }
 
 /**
@@ -237,7 +259,7 @@ export function createTransport(options: TransportOptions): Transport {
           parsed = undefined;
         }
       }
-      if (res.status === 401) {
+      if (res.status === 401 && isAuthFailure(res.headers, parsed)) {
         return { retry: errors.response(res.status, parsed, res.headers) };
       }
       if (!res.ok) throw errors.response(res.status, parsed, res.headers);

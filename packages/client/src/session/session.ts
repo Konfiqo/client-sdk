@@ -33,8 +33,6 @@ export interface Session extends TransportAuth {
   readonly issuer: string;
   /** The client id. */
   readonly clientId: string;
-  /** The `fetch` of the options (`undefined`: the global one). */
-  readonly fetch: typeof fetch | undefined;
   /**
    * The headers of one request to a resource server: `authorization:
    * DPoP <access token>` and a fresh `dpop` proof for `method` and `url`
@@ -49,25 +47,45 @@ export interface Session extends TransportAuth {
   }): Promise<Record<string, string>>;
   /**
    * Exchanges the refresh token for new tokens (the refresh token rotates).
-   * Concurrent calls share one request. With `rejectedAccessToken`, nothing
-   * is sent when the stored access token is already another one (a refresh
-   * that finished meanwhile).
+   * Concurrent calls of this session share one request. With
+   * `rejectedAccessToken`, nothing is sent when the stored access token is
+   * already another one (a refresh that finished meanwhile).
    *
    * @throws IdentityError `session_expired` (tokens cleared) when identity
-   * refuses the refresh or there is nothing to refresh; `network_error`,
-   * `timeout` or a 5xx code (tokens kept) when it could not answer.
+   * refuses the refresh token (`invalid_grant`, `invalid_client`) that is
+   * still the stored one, or there is nothing to refresh. Any other failure
+   * (`network_error`, `timeout`, 429, other 4xx, 5xx) keeps the tokens and
+   * throws identity's error; the call can be retried.
    */
   refresh(rejectedAccessToken?: string): Promise<void>;
   /** Whether tokens are stored. */
   signedIn(): Promise<boolean>;
-  /** Forgets the tokens locally (no request; see `identity.signOut`). */
+  /**
+   * Forgets the tokens locally (no request; see `identity.signOut`). A
+   * refresh still in flight is discarded and does not sign back in.
+   */
   clear(): Promise<void>;
+}
+
+/** What only `@konfiqo/client/identity` uses: not part of {@link Session}. */
+export interface SessionInternals {
+  /** The `fetch` of the options (`undefined`: the global one). */
+  fetch: typeof fetch | undefined;
   /** A DPoP proof without `ath` (token and sign-in endpoints). */
   proof(req: { method: string; url: string }): Promise<string>;
-  /** Stores the tokens of an identity token response. */
+  /** Stores the tokens of an identity token response (a sign-in). */
   accept(response: unknown): Promise<void>;
   /** The stored tokens, or `null`. */
   tokens(): Promise<Tokens | null>;
+}
+
+const internals = new WeakMap<Session, SessionInternals>();
+
+/** The internals of a session made by {@link createSession}. */
+export function sessionInternals(session: Session): SessionInternals {
+  const i = internals.get(session);
+  if (!i) throw new TypeError('not a session made by createSession');
+  return i;
 }
 
 /** The issuer origin of `issuer`, or a TypeError. */
@@ -122,6 +140,12 @@ function tokensOf(response: unknown): Tokens {
 const expired = () =>
   new IdentityError('session_expired', 401, 'The session has expired');
 
+/** Identity refused the refresh token itself (not a throttle or an outage). */
+const REFUSALS: ReadonlySet<string> = new Set([
+  'invalid_grant',
+  'invalid_client',
+]);
+
 /**
  * Creates an end-user {@link Session}.
  *
@@ -142,11 +166,32 @@ export function createSession(options: SessionOptions): Session {
   });
   const tokenUrl = `${issuer}/oauth2/token`;
   let inflight: Promise<void> | null = null;
+  // Bumped by every local write other than a refresh (clear, sign-in): a
+  // refresh that started before one must not write its result.
+  let generation = 0;
+
+  /** Best effort: a refresh token nobody will store is revoked. */
+  function discard(refreshToken: string): void {
+    request(
+      'POST',
+      () => '/oauth2/revoke',
+      {
+        token: refreshToken,
+        token_type_hint: 'refresh_token',
+        client_id: clientId,
+      },
+      undefined,
+      undefined,
+      { form: true, emptyOk: true },
+    ).catch(() => {});
+  }
 
   async function runRefresh(rejected?: string): Promise<void> {
+    const started = generation;
     const current = await store.get();
     if (!current) throw expired();
     if (rejected !== undefined && current.accessToken !== rejected) return;
+    const sent = current.refreshToken;
     let response: unknown;
     try {
       response = await request(
@@ -154,7 +199,7 @@ export function createSession(options: SessionOptions): Session {
         () => '/oauth2/token',
         {
           grant_type: 'refresh_token',
-          refresh_token: current.refreshToken,
+          refresh_token: sent,
           client_id: clientId,
         },
         undefined,
@@ -164,24 +209,34 @@ export function createSession(options: SessionOptions): Session {
         { form: true },
       );
     } catch (e) {
-      // A refusal (4xx) ends the session; an outage keeps the tokens.
-      if (e instanceof IdentityError && e.status >= 400 && e.status < 500) {
-        await store.clear();
-        throw new IdentityError('session_expired', e.status, e.message, {
-          cause: e,
-        });
-      }
-      throw e;
+      if (!(e instanceof IdentityError) || !REFUSALS.has(e.code)) throw e;
+      // Refused: end the session only if the refused token is still the
+      // stored one. Another tab or process sharing the store may have
+      // rotated it meanwhile (the loser of that race is refused as a reuse).
+      const now = await store.get();
+      if (!now) throw expired();
+      if (now.refreshToken !== sent) return;
+      generation++;
+      await store.clear();
+      throw new IdentityError('session_expired', e.status, e.message, {
+        cause: e,
+      });
     }
-    await store.set(tokensOf(response));
+    const next = tokensOf(response);
+    const now = await store.get();
+    if (generation !== started || now?.refreshToken !== sent) {
+      // Cleared (signed out) or replaced while the refresh ran: keep what
+      // is there now and drop the new tokens.
+      discard(next.refreshToken);
+      if (!now) throw expired();
+      return;
+    }
+    await store.set(next);
   }
 
   const session: Session = {
     issuer,
     clientId,
-    get fetch() {
-      return options.fetch;
-    },
     async authorize(req): Promise<Record<string, string>> {
       let tokens = await store.get();
       if (!tokens) return {};
@@ -207,10 +262,22 @@ export function createSession(options: SessionOptions): Session {
     async signedIn() {
       return (await store.get()) !== null;
     },
-    clear: () => store.clear(),
-    proof: (req) => createDpopProof(dpop, req),
-    accept: async (response) => store.set(tokensOf(response)),
-    tokens: () => store.get(),
+    async clear() {
+      generation++;
+      await store.clear();
+    },
   };
+  internals.set(session, {
+    get fetch() {
+      return options.fetch;
+    },
+    proof: (req) => createDpopProof(dpop, req),
+    async accept(response) {
+      const tokens = tokensOf(response);
+      generation++;
+      await store.set(tokens);
+    },
+    tokens: () => store.get(),
+  });
   return session;
 }

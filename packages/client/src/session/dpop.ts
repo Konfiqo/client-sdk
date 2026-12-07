@@ -95,7 +95,7 @@ export async function createDpopProof(
 ): Promise<string> {
   const payload: Record<string, unknown> = {
     jti: randomId(),
-    htm: req.method,
+    htm: req.method.toUpperCase(),
     // Split, not parsed: the path is compared byte for byte.
     htu: req.url.split(/[?#]/, 1)[0],
     iat: Math.floor(Date.now() / 1000),

@@ -12,9 +12,11 @@
   `startSettings` and `submitSettings` (api flows of the customer identity
   service).
 - `createTransport` takes `auth` (a `TransportAuth`, such as a `Session`):
-  every request is signed, and a 401 is retried once after a refresh. A
-  refresh identity refuses clears the tokens and throws `IdentityError`
-  `session_expired`. New `TransportFlags.form` sends a form-encoded body.
+  every request is signed, and a 401 that refuses the access token
+  (`WWW-Authenticate: DPoP`, `not_signed_in` or `invalid_token`) is retried
+  once after a refresh. A refresh token identity refuses (`invalid_grant`,
+  `invalid_client`) clears the tokens and throws `IdentityError`
+  `session_expired`; other failures keep them. New `TransportFlags.form` sends a form-encoded body.
 
 ## 0.13.0
 

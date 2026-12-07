@@ -63,3 +63,14 @@ describe('createDpopProof', () => {
     expect(a.jti).not.toBe(b.jti);
   });
 });
+
+describe('htm', () => {
+  it('is the method in upper case', async () => {
+    const signer = await webCryptoDpopSigner();
+    const proof = await createDpopProof(signer, {
+      method: 'post',
+      url: 'https://id.acme.example/oauth2/token',
+    });
+    expect(decodeJws(proof).payload.htm).toBe('POST');
+  });
+});

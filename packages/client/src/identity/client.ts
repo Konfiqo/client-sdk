@@ -1,6 +1,10 @@
 import { createTransport, DEFAULT_TIMEOUT_MS } from '../transport';
 import { IdentityError, identityErrors } from '../session/errors';
-import { issuerOrigin, type Session } from '../session/session';
+import {
+  issuerOrigin,
+  sessionInternals,
+  type Session,
+} from '../session/session';
 
 /** Options of {@link createIdentityClient}. */
 export interface IdentityClientOptions {
@@ -162,10 +166,11 @@ export function createIdentityClient(
       'createIdentityClient: clientId must be the session clientId',
     );
   }
+  const inner = sessionInternals(session);
   const base = {
     baseUrl: issuer,
     get fetch() {
-      return options.fetch ?? session.fetch;
+      return options.fetch ?? inner.fetch;
     },
     timeoutMs: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
     errors: identityErrors,
@@ -204,7 +209,7 @@ export function createIdentityClient(
 
     async verifyCode(flow, code, opts) {
       const path = flowPath('login', flow);
-      const proof = await session.proof({
+      const proof = await inner.proof({
         method: 'POST',
         url: `${issuer}${path}`,
       });
@@ -215,12 +220,12 @@ export function createIdentityClient(
         opts,
         { dpop: proof },
       );
-      await session.accept(res);
+      await inner.accept(res);
       return { registered: res.registered === true };
     },
 
     async signOut(opts) {
-      const tokens = await session.tokens();
+      const tokens = await inner.tokens();
       if (!tokens) return;
       await session.clear();
       await plain(

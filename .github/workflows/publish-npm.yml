@@ -10,7 +10,7 @@ concurrency:
 
 jobs:
   publish:
-    name: Publish @konfiqo/client, @konfiqo/react and @konfiqo/web
+    name: Publish @konfiqo/client, @konfiqo/client-react and @konfiqo/web
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
     environment: npm-publish
@@ -83,7 +83,7 @@ jobs:
             exit 1
           fi
           npm publish --provenance --access public -w packages/client
-      - name: Publish @konfiqo/react
+      - name: Publish @konfiqo/client-react
         run: |
           name="$(node -p "require('./packages/react/package.json').name")"
           version="$(node -p "require('./packages/react/package.json').version")"

@@ -7,8 +7,8 @@ analytics and ad pixels.
 
 - ESM + CJS + `.d.ts`. One runtime dependency: `@markdoc/markdoc` (store
   content).
-- Peer dependencies: `@konfiqo/client` `0.15.0`; for `@konfiqo/web/react`
-  also `@konfiqo/react` `0.15.0` and `react` ≥ 18 (optional otherwise).
+- Peer dependencies: `@konfiqo/client` `0.16.0`; for `@konfiqo/web/react`
+  also `@konfiqo/client-react` `0.16.0` and `react` ≥ 18 (optional otherwise).
   Install them yourself, so your code and this package share one
   `StorefrontError` class and one `<StorefrontProvider>` context.
 - Importing is safe on the server: nothing touches `window`, `document` or
@@ -18,7 +18,7 @@ analytics and ad pixels.
 ```bash
 npm install @konfiqo/web @konfiqo/client
 # with the React components
-npm install @konfiqo/web @konfiqo/client @konfiqo/react
+npm install @konfiqo/web @konfiqo/client @konfiqo/client-react
 ```
 
 ## Entries
@@ -31,13 +31,13 @@ npm install @konfiqo/web @konfiqo/client @konfiqo/react
 The names, props and behaviour are unchanged from
 `@konfiqo/storefront-sdk` and `@konfiqo/storefront-react` 0.12.1; only the
 import path moved (see the [import table](https://github.com/Konfiqo/client-sdk#moving-from-konfiqostorefront-sdk-and-konfiqostorefront-react)). The API client is in `@konfiqo/client/commerce`; the
-provider and hooks are in `@konfiqo/react`.
+provider and hooks are in `@konfiqo/client-react`.
 
 ## Quick start
 
 ```tsx
 'use client';
-import { useCheckout } from '@konfiqo/react';
+import { useCheckout } from '@konfiqo/client-react';
 import { PaymentForm } from '@konfiqo/web/react';
 
 function Pay() {
@@ -184,13 +184,13 @@ if (store.identity) {
   `whoami()` answers null on a 401 and rejects on any other failure.
 
 With React, give `browserSessionAdapter(identity)` to `SessionProvider`
-of `@konfiqo/react`: `useSession()` and `useAccount()` then follow the
+of `@konfiqo/client-react`: `useSession()` and `useAccount()` then follow the
 cookie session; call `useSession().refresh()` after `verifyCode`.
 
 ## React components (`@konfiqo/web/react`)
 
 Client components (the build is marked `"use client"`) for use under a
-`<StorefrontProvider>` from `@konfiqo/react`. No styling: components render
+`<StorefrontProvider>` from `@konfiqo/client-react`. No styling: components render
 a plain `<div>` you can give a `className`.
 
 ### `<PaymentForm>`
@@ -228,7 +228,7 @@ When `store.checkoutChallenge` is set, checkout needs a Cloudflare
 Turnstile token:
 
 ```tsx
-import { useCheckout, useStore } from '@konfiqo/react';
+import { useCheckout, useStore } from '@konfiqo/client-react';
 import { CheckoutChallenge } from '@konfiqo/web/react';
 
 const { data: store } = useStore();

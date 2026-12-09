@@ -3,15 +3,17 @@
 Client packages for building on the Konfiqo APIs, starting with
 storefronts on Konfiqo commerce.
 
-| Package           | npm               | Entries                                     | What it is                                                                                                      |
-| ----------------- | ----------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `packages/client` | `@konfiqo/client` | `@konfiqo/client`, `/commerce`, `/identity` | Platform-neutral typed clients (browser, Node ≥ 20, workers, server components, React Native). No dependencies. |
-| `packages/react`  | `@konfiqo/react`  | `@konfiqo/react`                            | Provider and hooks for React, on `@konfiqo/client`. No browser-only code.                                       |
-| `packages/web`    | `@konfiqo/web`    | `@konfiqo/web`, `/react`                    | Browser parts: payment, Turnstile challenges, browser sign-in, and React components (content, consent, pixels). |
+| Package           | npm                     | Entries                                     | What it is                                                                                                      |
+| ----------------- | ----------------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `packages/client` | `@konfiqo/client`       | `@konfiqo/client`, `/commerce`, `/identity` | Platform-neutral typed clients (browser, Node ≥ 20, workers, server components, React Native). No dependencies. |
+| `packages/react`  | `@konfiqo/client-react` | `@konfiqo/client-react`                     | Provider and hooks for React, on `@konfiqo/client`. No browser-only code.                                       |
+| `packages/web`    | `@konfiqo/web`          | `@konfiqo/web`, `/react`                    | Browser parts: payment, Turnstile challenges, browser sign-in, and React components (content, consent, pixels). |
+
+`@konfiqo/react` 0.x is deprecated and moved to `@konfiqo/client-react`; `@konfiqo/react` 1.x is the Konfiqo design system.
 
 Start with the [`@konfiqo/client` README](packages/client/README.md), which
 includes [building your own storefront](packages/client/README.md#build-your-own-storefront)
-on a store domain, then the [`@konfiqo/react`](packages/react/README.md) and
+on a store domain, then the [`@konfiqo/client-react`](packages/react/README.md) and
 [`@konfiqo/web`](packages/web/README.md) READMEs.
 
 ## Moving from `@konfiqo/storefront-sdk` and `@konfiqo/storefront-react`
@@ -25,7 +27,7 @@ unchanged; only the import paths move.
 
 ```sh
 npm uninstall @konfiqo/storefront-sdk @konfiqo/storefront-react
-npm install @konfiqo/client @konfiqo/react @konfiqo/web
+npm install @konfiqo/client @konfiqo/client-react @konfiqo/web
 ```
 
 Every name the old packages exported is exported by exactly one new entry
@@ -46,7 +48,7 @@ service instead (see the 0.14.0 entry of
 | `@konfiqo/storefront-sdk`   | `@konfiqo/client`          | `SDK_VERSION`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `@konfiqo/storefront-sdk`   | `@konfiqo/client/commerce` | everything else (120 names)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `@konfiqo/storefront-sdk`   | `@konfiqo/web`             | `ClosedPaymentMount`, `EmbeddedPaymentMount`, `loadTurnstile`, `mountPayment`, `MountPaymentOptions`, `PaymentMount`, `PaymentPresentation`, `RedirectPaymentMount`, `renderTurnstile`, `RenderTurnstileOptions`, `TURNSTILE_SCRIPT_URL`, `TurnstileApi`, `TurnstileWidget`, `UnsupportedPaymentMount`                                                                                                                                                                                                                                                                                                                                    |
-| `@konfiqo/storefront-react` | `@konfiqo/react`           | `CartSnapshot`, `CheckoutCallOptions`, `CheckoutSnapshot`, `ClientConfig`, `defaultCartStorage`, `isDeadCartError`, `isOrderSettled`, `ORDER_POLL_MAX_MS`, `ORDER_POLL_MIN_MS`, `orderPollDelay`, `ResourceResult`, `StorefrontHookError`, `StorefrontProvider`, `StorefrontProviderProps`, `useAccount`, `UseAccountResult`, `useCart`, `UseCartResult`, `useCartStorage`, `useCategories`, `useCheckout`, `UseCheckoutResult`, `useOrder`, `UseOrderOptions`, `UseOrderResult`, `useProduct`, `useProducts`, `useReturnActions`, `UseReturnActionsOptions`, `UseReturnActionsResult`, `useStore`, `useStorefrontClient`                 |
+| `@konfiqo/storefront-react` | `@konfiqo/client-react`    | `CartSnapshot`, `CheckoutCallOptions`, `CheckoutSnapshot`, `ClientConfig`, `defaultCartStorage`, `isDeadCartError`, `isOrderSettled`, `ORDER_POLL_MAX_MS`, `ORDER_POLL_MIN_MS`, `orderPollDelay`, `ResourceResult`, `StorefrontHookError`, `StorefrontProvider`, `StorefrontProviderProps`, `useAccount`, `UseAccountResult`, `useCart`, `UseCartResult`, `useCartStorage`, `useCategories`, `useCheckout`, `UseCheckoutResult`, `useOrder`, `UseOrderOptions`, `UseOrderResult`, `useProduct`, `useProducts`, `useReturnActions`, `UseReturnActionsOptions`, `UseReturnActionsResult`, `useStore`, `useStorefrontClient`                 |
 | `@konfiqo/storefront-react` | `@konfiqo/web/react`       | `AdPixelsLoader`, `AdPixelsLoaderProps`, `AnalyticsEventType`, `AnalyticsExtra`, `AnalyticsTracker`, `AnalyticsTrackerProps`, `CheckoutChallenge`, `CheckoutChallengeHandle`, `CheckoutChallengeProps`, `configureAnalytics`, `configurePixels`, `ConsentProvider`, `ConsentProviderProps`, `ConsentRecord`, `ConsentState`, `Content`, `ContentComponents`, `ContentProps`, `firePixel`, `onSecretPage`, `OPTIONAL_CATEGORIES`, `OptionalCookieCategory`, `PaymentForm`, `PaymentFormProps`, `PixelEvent`, `recordConsent`, `renderContent`, `resetAnalytics`, `resetPixels`, `scrubbedLocation`, `StoredConsent`, `track`, `useConsent` |
 
 ## Development
@@ -73,14 +75,14 @@ CI publishes all three packages when a tag `vX.Y.Z` is pushed
 equals the version in `packages/client/package.json`,
 `packages/react/package.json` and `packages/web/package.json`; it then runs
 `npm ci`, the tests, the build and the parity test, and publishes
-`@konfiqo/client`, then `@konfiqo/react`, then `@konfiqo/web`, in separate
+`@konfiqo/client`, then `@konfiqo/client-react`, then `@konfiqo/web`, in separate
 steps, with npm provenance. Only tags on commits reachable from `main`
 publish. The job runs in the `npm-publish` GitHub environment and uses npm
 trusted publishing (GitHub OIDC): no npm token is stored in the repository.
 
 To release, bump the version in all three packages (and `SDK_VERSION` in
 `packages/client/src/index.ts`, and the exact `@konfiqo/client` /
-`@konfiqo/react` peer and dev versions in `packages/react` and
+`@konfiqo/client-react` peer and dev versions in `packages/react` and
 `packages/web`), update the changelogs, merge, then:
 
 ```sh

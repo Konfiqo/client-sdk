@@ -1,6 +1,6 @@
 {
   "name": "@konfiqo/client",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "description": "Platform-neutral typed clients for the Konfiqo APIs; commerce under @konfiqo/client/commerce.",
   "license": "MIT",
   "keywords": [

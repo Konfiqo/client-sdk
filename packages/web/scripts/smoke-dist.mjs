@@ -1,7 +1,7 @@
 // Post-build smoke test: loads both entries of the built package through its
 // own `exports` map — ESM `import` and CJS `require` — in plain Node (no
 // `window`), checks that only the `/react` entry is marked as client code,
-// and that the client, `@konfiqo/react` and the root stay imports (never
+// and that the client, `@konfiqo/client-react` and the root stay imports (never
 // inlined), so consumers share one `StorefrontError`, one provider context
 // and one Turnstile loader.
 import assert from 'node:assert/strict';
@@ -75,7 +75,7 @@ for (const file of code) {
   assert.doesNotMatch(
     src,
     /must be used inside <StorefrontProvider>/,
-    `${file}: @konfiqo/react`,
+    `${file}: @konfiqo/client-react`,
   );
   if (reactEntries.includes(file)) {
     // ... or the Turnstile loader's state.
@@ -88,7 +88,7 @@ const allowed = new Set([
   'react',
   '@konfiqo/client',
   '@konfiqo/client/commerce',
-  '@konfiqo/react',
+  '@konfiqo/client-react',
   '@konfiqo/web',
 ]);
 for (const file of files.filter((f) => /\.d\.c?ts$/.test(f))) {

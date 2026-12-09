@@ -7,7 +7,7 @@ const source = (path: string) =>
 export default defineConfig({
   resolve: {
     // The packages from source, so tests run without a build and the
-    // components and `@konfiqo/react` share one provider context.
+    // components and `@konfiqo/client-react` share one provider context.
     alias: [
       {
         find: /^@konfiqo\/client$/,
@@ -17,7 +17,10 @@ export default defineConfig({
         find: /^@konfiqo\/client\/commerce$/,
         replacement: source('client/src/commerce/index.ts'),
       },
-      { find: /^@konfiqo\/react$/, replacement: source('react/src/index.ts') },
+      {
+        find: /^@konfiqo\/client-react$/,
+        replacement: source('react/src/index.ts'),
+      },
       { find: /^@konfiqo\/web$/, replacement: source('web/src/index.ts') },
     ],
   },

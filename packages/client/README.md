@@ -25,7 +25,7 @@ npm install @konfiqo/client
 
 Browser-only helpers (presenting payment, the checkout challenge) are in
 [`@konfiqo/web`](https://github.com/Konfiqo/client-sdk/tree/main/packages/web#readme); the provider and hooks are in
-[`@konfiqo/react`](https://github.com/Konfiqo/client-sdk/tree/main/packages/react#readme).
+[`@konfiqo/client-react`](https://github.com/Konfiqo/client-sdk/tree/main/packages/react#readme).
 
 The commerce API (methods, options, error codes, headers, cookies, storage
 keys) is unchanged from `@konfiqo/storefront-sdk` 0.12.1; only the import
@@ -110,7 +110,7 @@ which belong in the buyer's browser anyway. Prices and stock in a cached
 page can be up to a minute old; the cart and checkout always show the
 server's current totals.
 
-[`@konfiqo/react`](https://github.com/Konfiqo/client-sdk/tree/main/packages/react#readme) wraps the browser side in a provider and
+[`@konfiqo/client-react`](https://github.com/Konfiqo/client-sdk/tree/main/packages/react#readme) wraps the browser side in a provider and
 hooks; [`@konfiqo/web`](https://github.com/Konfiqo/client-sdk/tree/main/packages/web#readme) presents payment and the checkout
 challenge.
 
@@ -754,7 +754,7 @@ ad-pixel loader that use them.
   `clearCartId(localStorage, …)` or `cookieCartStorage().removeItem` on
   their own are therefore not enough: neither writes the
   `storefront:cart:<storeId>:cleared` tombstone, so the old cart comes back.
-  Clear through `@konfiqo/react`'s `defaultCartStorage()` (or
+  Clear through `@konfiqo/client-react`'s `defaultCartStorage()` (or
   `useCartStorage()`), e.g. `clearCartId(defaultCartStorage(), storeId)`,
   which clears the cookie and `localStorage` and writes the tombstone. On
   your own domain (not a store domain) `localStorage` alone is fine.
@@ -799,7 +799,7 @@ ad-pixel loader that use them.
    The cart id is a bearer capability; keep it in the buyer's browser
    only. On `cart_not_found` or `cart_read_only` with `status: 'expired'`,
    `clearCartId` and create a new cart (on a store domain, through
-   `@konfiqo/react`'s storage: see "Clearing a cart on a store domain").
+   `@konfiqo/client-react`'s storage: see "Clearing a cart on a store domain").
    Carts live 7 days.
 
 5. **Checkout form.** `setCustomer` (Turkish mobile number; the **identity
@@ -831,7 +831,7 @@ ad-pixel loader that use them.
    is still `pendingPayment` but `paymentStatus` is `failed` or `expired`
    (offer to check out again, step 9). `paymentStatus: 'processing'` means
    the payment succeeded and the order is being updated: keep polling.
-   `isOrderSettled(order)` in `@konfiqo/react` implements this
+   `isOrderSettled(order)` in `@konfiqo/client-react` implements this
    rule. Do not send the token to analytics or logs.
 
 9. **Failed payments.** A declined, failed or expired payment cancels the
@@ -966,7 +966,7 @@ import {
 } from '@konfiqo/client';
 ```
 
-- `SDK_VERSION`: the version of this package (`'0.15.0'`).
+- `SDK_VERSION`: the version of this package (`'0.16.0'`).
 - `DEFAULT_TIMEOUT_MS`: the default per-request timeout, `15000`. The same
   binding is also exported by `@konfiqo/client/commerce`.
 - `KonfiqoError`: the base class of every error a client throws.

@@ -7,8 +7,8 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const esm = await import('@konfiqo/react');
-const cjs = require('@konfiqo/react');
+const esm = await import('@konfiqo/client-react');
+const cjs = require('@konfiqo/client-react');
 for (const [name, mod] of [
   ['esm', esm],
   ['cjs', cjs],

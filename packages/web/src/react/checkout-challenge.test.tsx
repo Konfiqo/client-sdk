@@ -2,7 +2,7 @@ import { createRef } from 'react';
 import { act, render, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cartIdKey } from '@konfiqo/client/commerce';
-import { useCheckout } from '@konfiqo/react';
+import { useCheckout } from '@konfiqo/client-react';
 import type { TurnstileApi } from '@konfiqo/web';
 import {
   CheckoutChallenge,

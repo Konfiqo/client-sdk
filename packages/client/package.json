@@ -59,6 +59,16 @@
         "default": "./dist/identity/index.cjs"
       }
     },
+    "./loyalty": {
+      "import": {
+        "types": "./dist/loyalty/index.d.ts",
+        "default": "./dist/loyalty/index.js"
+      },
+      "require": {
+        "types": "./dist/loyalty/index.d.cts",
+        "default": "./dist/loyalty/index.cjs"
+      }
+    },
     "./package.json": "./package.json"
   },
   "files": [

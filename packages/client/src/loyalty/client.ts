@@ -10,14 +10,27 @@ import {
 /** The app gateway, where the loyalty routes live. */
 export const DEFAULT_GATEWAY_URL = 'https://gateway.konfiqo.com';
 
-/** The signed-in customer's loyalty summary (`GET /v1/loyalty/me`). */
+/**
+ * The signed-in customer's loyalty summary (`GET /v1/loyalty/me`). A
+ * customer without a loyalty account gets zeros and `tier: null`.
+ */
 export interface LoyaltySummary {
   balance: number;
   pending: number;
+  /** Points expiring within 30 days, and the latest such expiry (RFC 3339). */
   expiringSoon: { points: number; by: string | null };
-  tier: { name: string; label: string };
+  /** The current tier; `null` without an account or tier. */
+  tier: { name: string; label: string | null } | null;
   nextTier: { name: string; pointsToGo: number } | null;
-  program: { currency: string } | null;
+  program: { currency: string | null } | null;
+}
+
+/** Parameters of {@link LoyaltyClient.movements}. */
+export interface LoyaltyMovementsParams {
+  /** Page size, an integer 1 to 50 (default: the server's). */
+  limit?: number;
+  /** The previous page's `nextCursor`. */
+  cursor?: string;
 }
 
 /** What a movement is; unknown values pass through. */
@@ -68,7 +81,11 @@ export interface LoyaltyCallOptions {
 export interface LoyaltyClient {
   /** The gateway origin, without a trailing slash. */
   readonly baseUrl: string;
-  /** The summary, or `null` when the customer has no loyalty account. */
+  /**
+   * The summary, or `null` when loyalty is not set up for this store
+   * (`120103001`). A customer without a loyalty account gets a summary with
+   * zeros and `tier: null`, not `null`.
+   */
   me(opts?: LoyaltyCallOptions): Promise<LoyaltySummary | null>;
   /**
    * One page of movements. `limit` is an integer 1 to 50; `cursor` is the
@@ -77,7 +94,7 @@ export interface LoyaltyClient {
    * @throws TypeError when `limit` is not an integer from 1 to 50
    */
   movements(
-    params?: { limit?: number; cursor?: string },
+    params?: LoyaltyMovementsParams,
     opts?: LoyaltyCallOptions,
   ): Promise<LoyaltyMovementsPage>;
 }

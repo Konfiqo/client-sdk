@@ -8,6 +8,7 @@ export type {
   LoyaltyMovement,
   LoyaltyMovementType,
   LoyaltyMovementsPage,
+  LoyaltyMovementsParams,
   LoyaltySummary,
 } from './client';
 export { LOYALTY_NOT_FOUND, LoyaltyError, isLoyaltyError } from './errors';

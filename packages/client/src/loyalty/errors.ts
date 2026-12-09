@@ -21,12 +21,27 @@ export type LoyaltyClientErrorKey =
 /** An SDK key, or the `key` of the gateway's or loyalty's error body. */
 export type LoyaltyErrorKey = LoyaltyClientErrorKey | (string & {});
 
-/** `not_found` from loyalty: the customer has no loyalty account. */
+/**
+ * `not_found` from loyalty: loyalty is not set up for this store (it holds
+ * no credentials for the tenant). A customer without a loyalty account is
+ * not an error: `/me` answers zeros and `tier: null` for them.
+ */
 export const LOYALTY_NOT_FOUND = 120103001;
 
 /**
- * Every failure of a `@konfiqo/client/loyalty` call. Switch on `code` (the
- * 9-digit wire code) or `key`, never on `message`.
+ * Marks every {@link LoyaltyError}. A global (`Symbol.for`) symbol, so an
+ * error thrown by one installed copy of the SDK is recognised by another
+ * (e.g. the React package resolving its own copy, or an ESM/CJS split under
+ * Metro), where `instanceof` fails.
+ */
+const ERROR_BRAND = Symbol.for('@konfiqo/client/loyalty-error');
+
+/**
+ * A failure of a `@konfiqo/client/loyalty` call that the loyalty client
+ * raised. Switch on `code` (the 9-digit wire code) or `key`, never on
+ * `message`. Calls can also reject with an `IdentityError` from the session:
+ * `session_expired` when a needed token refresh is refused (sign in again),
+ * or identity's `network_error` / `timeout` during that refresh.
  */
 export class LoyaltyError extends KonfiqoError {
   readonly key: LoyaltyErrorKey;
@@ -47,12 +62,21 @@ export class LoyaltyError extends KonfiqoError {
     this.key = key;
     this.status = status;
     this.code = code;
+    Object.defineProperty(this, ERROR_BRAND, { value: true });
   }
 }
 
-/** Whether `e` is a {@link LoyaltyError}. */
+/**
+ * Whether `e` is a {@link LoyaltyError}. Also true for an error from another
+ * copy of this SDK (checked by a global brand, not only `instanceof`).
+ */
 export function isLoyaltyError(e: unknown): e is LoyaltyError {
-  return e instanceof LoyaltyError;
+  return (
+    e instanceof LoyaltyError ||
+    (typeof e === 'object' &&
+      e !== null &&
+      (e as Record<symbol, unknown>)[ERROR_BRAND] === true)
+  );
 }
 
 /** The transport error builders of loyalty calls. */

@@ -4,10 +4,14 @@ import { webCryptoDpopSigner } from '../session/dpop';
 import { createSession, type Session } from '../session/session';
 import { memoryTokenStore } from '../session/token-store';
 import { type Call, json, mockFetch } from '../session/test-helpers';
-import { LoyaltyError, createLoyaltyClient } from './index';
+import {
+  LoyaltyError,
+  createLoyaltyClient,
+  type LoyaltySummary,
+} from './index';
 
 const BASE = 'https://gateway.konfiqo.com';
-const SUMMARY = {
+const SUMMARY: LoyaltySummary = {
   balance: 120,
   pending: 0,
   expiringSoon: { points: 10, by: '2027-01-01T00:00:00Z' },
@@ -56,7 +60,7 @@ describe('me()', () => {
     expect(calls[0]!.headers.dpop).toBe('p');
   });
 
-  it('returns null on 404 with code 120103001', async () => {
+  it('returns null on 404 with code 120103001 (loyalty not set up)', async () => {
     const { loyalty } = setup(() => err(120103001, 'not_found', 404));
     expect(await loyalty.me()).toBeNull();
   });
@@ -112,15 +116,31 @@ describe('me()', () => {
     expect(calls).toHaveLength(2);
   });
 
-  it('works with a real session (refresh path wired)', async () => {
+  it('a real session refreshes once on a DPoP 401, then succeeds', async () => {
     const dpop = await webCryptoDpopSigner();
     const store = memoryTokenStore();
     await store.set({
-      accessToken: 'at',
-      refreshToken: 'rt',
+      accessToken: 'at-1',
+      refreshToken: 'rt-1',
       expiresAt: Date.now() + 600_000,
     });
-    const { fetch } = mockFetch(() => json(SUMMARY));
+    let gatewayCalls = 0;
+    const { fetch, calls } = mockFetch((call) => {
+      if (call.url === 'https://id.acme.example/oauth2/token') {
+        return json({
+          access_token: 'at-2',
+          refresh_token: 'rt-2',
+          token_type: 'DPoP',
+          expires_in: 900,
+        });
+      }
+      return gatewayCalls++ === 0
+        ? new Response(
+            JSON.stringify({ error: { code: 110102001, key: 'unauthorized' } }),
+            { status: 401, headers: { 'www-authenticate': 'DPoP' } },
+          )
+        : json(SUMMARY);
+    });
     const session = createSession({
       issuer: 'https://id.acme.example',
       clientId: 'app',
@@ -130,6 +150,35 @@ describe('me()', () => {
     });
     const loyalty = createLoyaltyClient({ session, fetch });
     expect(await loyalty.me()).toEqual(SUMMARY);
+    const refreshes = calls.filter((c) => c.url.endsWith('/oauth2/token'));
+    expect(refreshes).toHaveLength(1);
+    expect(refreshes[0]!.body).toContain('refresh_token=rt-1');
+    const gateway = calls.filter((c) => c.url === `${BASE}/v1/loyalty/me`);
+    expect(gateway).toHaveLength(2);
+    expect(gateway[0]!.headers.authorization).toBe('DPoP at-1');
+    expect(gateway[1]!.headers.authorization).toBe('DPoP at-2');
+  });
+
+  it('a customer without an account gets zeros and tier null', async () => {
+    const none = {
+      balance: 0,
+      pending: 0,
+      expiringSoon: { points: 0, by: null },
+      tier: null,
+      nextTier: { name: 'silver', pointsToGo: 100 },
+      program: { currency: null },
+    } satisfies LoyaltySummary;
+    const { loyalty } = setup(() => json(none));
+    expect(await loyalty.me()).toEqual(none);
+  });
+
+  it('a tier without a label is label null', async () => {
+    const body = {
+      ...SUMMARY,
+      tier: { name: 'silver', label: null },
+    } satisfies LoyaltySummary;
+    const { loyalty } = setup(() => json(body));
+    expect((await loyalty.me())?.tier).toEqual({ name: 'silver', label: null });
   });
 });
 

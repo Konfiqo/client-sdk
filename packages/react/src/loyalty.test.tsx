@@ -7,6 +7,7 @@ import {
   type LoyaltyMovement,
   type LoyaltySummary,
 } from '@konfiqo/client/loyalty';
+import { IdentityError } from '@konfiqo/client';
 import {
   LoyaltyProvider,
   useLoyalty,
@@ -41,6 +42,18 @@ function fakeClient() {
 
 const err = (status: number, key = 'x') =>
   new LoyaltyError(key as never, status, 0, `HTTP ${status}`);
+
+/** What the real client rejects with when no customer is signed in. */
+const signedOutErrors: [string, () => unknown][] = [
+  [
+    'not_signed_in (no tokens, status 0)',
+    () => new LoyaltyError('not_signed_in', 0, 0, 'No signed-in session'),
+  ],
+  [
+    'IdentityError session_expired (refresh refused)',
+    () => new IdentityError('session_expired', 401, 'The session has expired'),
+  ],
+];
 
 function plain(client: LoyaltyClient) {
   return function Wrapper({ children }: { children?: ReactNode }) {
@@ -108,12 +121,43 @@ describe('useLoyalty', () => {
 
   it('a 401 LoyaltyError is signedOut', async () => {
     const client = fakeClient();
-    client.me.mockRejectedValue(err(401, 'not_signed_in'));
+    client.me.mockRejectedValue(err(401, 'unauthorized'));
     const { result } = renderHook(() => useLoyalty(), {
       wrapper: plain(client),
     });
     await waitFor(() => expect(result.current.status).toBe('signedOut'));
     expect(result.current.error).toBeNull();
+  });
+
+  it.each(signedOutErrors)(
+    'a signedIn summary goes signedOut and clears on %s',
+    async (_label, make) => {
+      const client = fakeClient();
+      client.me.mockResolvedValueOnce(summary(9));
+      const { result } = renderHook(() => useLoyalty(), {
+        wrapper: plain(client),
+      });
+      await waitFor(() => expect(result.current.summary?.balance).toBe(9));
+      client.me.mockRejectedValueOnce(make());
+      await act(() => result.current.refresh());
+      expect(result.current.status).toBe('signedOut');
+      expect(result.current.summary).toBeNull();
+      expect(result.current.error).toBeNull();
+    },
+  );
+
+  it('a customer without an account is signedIn with tier null', async () => {
+    const client = fakeClient();
+    client.me.mockResolvedValue({
+      ...summary(0),
+      tier: null,
+      program: { currency: null },
+    });
+    const { result } = renderHook(() => useLoyalty(), {
+      wrapper: plain(client),
+    });
+    await waitFor(() => expect(result.current.status).toBe('signedIn'));
+    expect(result.current.summary?.tier).toBeNull();
   });
 
   it('a 503 keeps the last summary and sets error', async () => {
@@ -397,6 +441,47 @@ describe('useLoyaltyMovements refresh vs loadMore', () => {
     expect(result.current.hasMore).toBe(true);
     expect(result.current.loadingMore).toBe(false);
   });
+
+  it.each(signedOutErrors)(
+    'signedIn items go signedOut and clear on %s (refresh)',
+    async (_label, make) => {
+      const client = fakeClient();
+      client.movements.mockResolvedValueOnce({
+        items: [mv(1)],
+        nextCursor: 'c2',
+      });
+      const { result } = renderHook(() => useLoyaltyMovements(), {
+        wrapper: plain(client),
+      });
+      await waitFor(() => expect(result.current.items).toHaveLength(1));
+      client.movements.mockRejectedValueOnce(make());
+      await act(() => result.current.refresh());
+      expect(result.current.status).toBe('signedOut');
+      expect(result.current.items).toEqual([]);
+      expect(result.current.hasMore).toBe(false);
+      expect(result.current.error).toBeNull();
+    },
+  );
+
+  it.each(signedOutErrors)(
+    'signedIn items go signedOut and clear on %s (loadMore)',
+    async (_label, make) => {
+      const client = fakeClient();
+      client.movements.mockResolvedValueOnce({
+        items: [mv(1)],
+        nextCursor: 'c2',
+      });
+      const { result } = renderHook(() => useLoyaltyMovements(), {
+        wrapper: plain(client),
+      });
+      await waitFor(() => expect(result.current.hasMore).toBe(true));
+      client.movements.mockRejectedValueOnce(make());
+      await act(() => result.current.loadMore());
+      expect(result.current.status).toBe('signedOut');
+      expect(result.current.items).toEqual([]);
+      expect(result.current.error).toBeNull();
+    },
+  );
 
   it('a loadMore error keeps items, sets error and keeps hasMore', async () => {
     const client = fakeClient();

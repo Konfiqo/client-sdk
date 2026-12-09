@@ -52,7 +52,7 @@ function toError(e: unknown): Error {
 }
 
 /**
- * Status after a non-401 error: a customer who was signed in stays so (a
+ * Status after an error that is not a sign-out: a customer who was signed in stays so (a
  * null summary or an empty list are valid data); from `loading`, a signed-in
  * session gate decides, and without a SessionProvider the read gave no proof.
  */
@@ -64,20 +64,36 @@ function errorStatus(
   return prev === 'loading' && gate === 'signedIn' ? 'signedIn' : 'signedOut';
 }
 
-function isUnauthorized(e: unknown): boolean {
-  return isLoyaltyError(e) && e.status === 401;
+/**
+ * Whether `e` means the customer is not signed in: a 401 from the gateway,
+ * the client's local `not_signed_in` (no tokens), or the session's
+ * `IdentityError` `session_expired` (identity refused the refresh). The
+ * IdentityError is recognised by `name` and `code`, not `instanceof`, so an
+ * error from another copy of `@konfiqo/client` counts too.
+ */
+function isSignedOut(e: unknown): boolean {
+  if (isLoyaltyError(e)) return e.status === 401 || e.key === 'not_signed_in';
+  if (typeof e !== 'object' || e === null) return false;
+  const { name, code } = e as { name?: unknown; code?: unknown };
+  return name === 'IdentityError' && code === 'session_expired';
 }
 
 /** What {@link useLoyalty} returns. */
 export interface UseLoyaltyResult {
-  /** The signed-in customer's summary; null while loading, signed out, or when they have no loyalty account. */
+  /**
+   * The signed-in customer's summary; null while loading, signed out, or
+   * when loyalty is not set up for this store. A customer without a loyalty
+   * account has a summary (zeros, `tier: null`).
+   */
   summary: LoyaltySummary | null;
   /**
-   * `loading` until the first read answers; `signedOut` on a 401. Under a
-   * `SessionProvider` it follows `useSession()` (no read while signed out).
+   * `loading` until the first read answers; `signedOut` when the read finds
+   * no signed-in customer (a 401, `not_signed_in`, or the session's
+   * `session_expired`). Under a `SessionProvider` it follows `useSession()`
+   * (no read while signed out).
    */
   status: 'loading' | 'signedOut' | 'signedIn';
-  /** The last read's error when it was not a 401; the last summary is kept. */
+  /** The last read's other error; the last summary is kept. */
   error: Error | null;
   /** Reads the summary again. */
   refresh(): Promise<void>;
@@ -126,7 +142,7 @@ export function useLoyalty(): UseLoyaltyResult {
       setState({ summary, status: 'signedIn', error: null });
     } catch (e) {
       if (!alive.current || mine !== seq.current) return;
-      if (isUnauthorized(e)) {
+      if (isSignedOut(e)) {
         setState({ summary: null, status: 'signedOut', error: null });
         return;
       }
@@ -162,7 +178,7 @@ export interface UseLoyaltyMovementsResult {
   items: LoyaltyMovement[];
   /** As {@link UseLoyaltyResult.status}. */
   status: 'loading' | 'signedOut' | 'signedIn';
-  /** The last read's error when it was not a 401; the loaded items are kept. */
+  /** The last read's error when it was not a sign-out; the items are kept. */
   error: Error | null;
   /** Whether another page can be loaded. */
   hasMore: boolean;
@@ -254,7 +270,7 @@ export function useLoyaltyMovements(
     } catch (e) {
       if (!alive.current || mine !== seq.current) return;
       refreshing.current = false;
-      if (isUnauthorized(e)) {
+      if (isSignedOut(e)) {
         setState({
           items: [],
           status: 'signedOut',
@@ -309,7 +325,7 @@ export function useLoyaltyMovements(
     } catch (e) {
       if (!alive.current || mine !== seq.current) return;
       busy.current = false;
-      if (isUnauthorized(e)) {
+      if (isSignedOut(e)) {
         setState({
           items: [],
           status: 'signedOut',

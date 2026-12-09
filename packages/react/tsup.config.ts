@@ -15,5 +15,6 @@ export default defineConfig({
     'react/jsx-runtime',
     '@konfiqo/client',
     '@konfiqo/client/commerce',
+    '@konfiqo/client/loyalty',
   ],
 });

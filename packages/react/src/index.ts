@@ -38,3 +38,15 @@ export type {
   UseReturnActionsOptions,
   UseReturnActionsResult,
 } from './use-return-actions';
+export {
+  LoyaltyProvider,
+  useLoyaltyClient,
+  useLoyalty,
+  useLoyaltyMovements,
+} from './loyalty';
+export type {
+  LoyaltyProviderProps,
+  UseLoyaltyResult,
+  UseLoyaltyMovementsOptions,
+  UseLoyaltyMovementsResult,
+} from './loyalty';

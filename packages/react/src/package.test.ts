@@ -35,6 +35,10 @@ describe('exports', () => {
       'isOrderSettled',
       'orderPollDelay',
       'useReturnActions',
+      'LoyaltyProvider',
+      'useLoyaltyClient',
+      'useLoyalty',
+      'useLoyaltyMovements',
       // Building blocks for @konfiqo/web/react's components.
       'useResource',
       'useCheckoutAttempts',

@@ -1,4 +1,4 @@
-import type { SessionAdapter } from '@konfiqo/react';
+import type { SessionAdapter } from '@konfiqo/client-react';
 import type { BrowserIdentity } from '@konfiqo/web';
 
 /**

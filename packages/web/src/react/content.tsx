@@ -12,7 +12,7 @@ import {
   useProducts,
   useResource,
   useStorefrontClient,
-} from '@konfiqo/react';
+} from '@konfiqo/client-react';
 
 /** Components by tag name (`ProductGrid`, `Button`, …), e.g. to replace a default. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

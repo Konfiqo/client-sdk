@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.16.0
+
+Renamed from `@konfiqo/react`; the old name is deprecated. The exports are
+unchanged. Replace `@konfiqo/react` with `@konfiqo/client-react` in your
+dependencies and imports. `@konfiqo/react` 1.x is the Konfiqo design system.
+Peer dependency `@konfiqo/client` `0.16.0`.
+
 ## 0.15.0
 
 - `removeGiftCard(cardId?)` removes one gift card by the `id` in

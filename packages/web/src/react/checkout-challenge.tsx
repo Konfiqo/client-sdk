@@ -5,7 +5,7 @@ import {
   useRef,
   type HTMLAttributes,
 } from 'react';
-import { useCheckoutAttempts } from '@konfiqo/react';
+import { useCheckoutAttempts } from '@konfiqo/client-react';
 import { useTurnstileWidget } from './turnstile-widget';
 
 /** Props of {@link CheckoutChallenge}. */

@@ -1,7 +1,7 @@
 import { createRef } from 'react';
 import { act, render, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SessionProvider, useSession } from '@konfiqo/react';
+import { SessionProvider, useSession } from '@konfiqo/client-react';
 import type { TurnstileApi } from '@konfiqo/web';
 import { browserSessionAdapter } from './browser-session';
 import {

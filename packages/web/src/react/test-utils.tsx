@@ -1,4 +1,4 @@
-// Test helpers for the components, on the public @konfiqo/react provider.
+// Test helpers for the components, on the public @konfiqo/client-react provider.
 import type { ReactNode } from 'react';
 import { vi, type Mock } from 'vitest';
 import {
@@ -9,7 +9,7 @@ import {
   type StorefrontErrorCode,
   type StorefrontErrorDetails,
 } from '@konfiqo/client/commerce';
-import { StorefrontProvider } from '@konfiqo/react';
+import { StorefrontProvider } from '@konfiqo/client-react';
 
 /** A StorefrontClient whose every method is a vi.fn (rejecting by default). */
 export type MockClient = {

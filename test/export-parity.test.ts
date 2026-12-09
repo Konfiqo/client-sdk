@@ -16,7 +16,7 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const ENTRIES = {
   '@konfiqo/client': 'packages/client/dist/index',
   '@konfiqo/client/commerce': 'packages/client/dist/commerce/index',
-  '@konfiqo/react': 'packages/react/dist/index',
+  '@konfiqo/client-react': 'packages/react/dist/index',
   '@konfiqo/web': 'packages/web/dist/index',
   '@konfiqo/web/react': 'packages/web/dist/react/index',
 } as const;

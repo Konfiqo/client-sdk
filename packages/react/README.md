@@ -1,4 +1,6 @@
-# @konfiqo/react
+# @konfiqo/client-react
+
+This package was `@konfiqo/react` up to 0.15.0. `@konfiqo/react` 0.x is deprecated and moved to `@konfiqo/client-react`; `@konfiqo/react` 1.x is the Konfiqo design system.
 
 React hooks for the Konfiqo commerce client
 ([`@konfiqo/client/commerce`](https://github.com/Konfiqo/client-sdk/tree/main/packages/client#readme)): a provider, read hooks
@@ -11,7 +13,7 @@ buyer order status and returns.
 - No browser-only code and no components that render markup: the payment
   form, the checkout challenge, store content, consent, analytics and ad
   pixels are in [`@konfiqo/web/react`](https://github.com/Konfiqo/client-sdk/tree/main/packages/web#readme).
-- No runtime dependencies. Peer dependencies: `@konfiqo/client` `0.15.0`
+- No runtime dependencies. Peer dependencies: `@konfiqo/client` `0.16.0`
   and `react` ≥ 18. Install the client yourself, so your code and this
   package share one copy (`isStorefrontError` also recognises errors from a
   second copy, but one copy keeps the bundle small and `instanceof` exact).
@@ -20,7 +22,7 @@ buyer order status and returns.
   `"use client"`.
 
 ```bash
-npm install @konfiqo/react @konfiqo/client
+npm install @konfiqo/client-react @konfiqo/client
 ```
 
 The names and behaviour are unchanged from `@konfiqo/storefront-react`
@@ -31,7 +33,7 @@ challenge, content, consent, analytics and pixel exports moved to
 ## Provider
 
 ```tsx
-import { StorefrontProvider } from '@konfiqo/react';
+import { StorefrontProvider } from '@konfiqo/client-react';
 
 <StorefrontProvider
   storeId={storeId}
@@ -334,7 +336,7 @@ await cancel(returnId);
   ```tsx
   // app/providers.tsx
   'use client';
-  import { StorefrontProvider } from '@konfiqo/react';
+  import { StorefrontProvider } from '@konfiqo/client-react';
 
   export function Providers({
     storeId,

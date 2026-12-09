@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.16.0
+
+Version aligned with `@konfiqo/client-react` 0.16.0 (the hooks package, renamed
+from `@konfiqo/react`); no API changes.
+
 ## 0.15.0
 
 Several gift cards on one cart (up to 5, paying in the order entered). Needs

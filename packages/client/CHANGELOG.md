@@ -6,10 +6,15 @@ New entry `@konfiqo/client/loyalty`: the signed-in customer's loyalty summary
 and point history through the app gateway.
 
 - `createLoyaltyClient({ session, baseUrl?, fetch?, timeoutMs? })` with
-  `me()` (the summary, or `null` without a loyalty account) and
+  `me()` (the summary, or `null` when loyalty is not set up for the store; a
+  customer without a loyalty account gets zeros and `tier: null`) and
   `movements({ limit?, cursor? })` (a page, newest first, with `nextCursor`).
-- `LoyaltyError` (`key`, `code`, `status`), `isLoyaltyError`,
-  `LOYALTY_NOT_FOUND` and `DEFAULT_GATEWAY_URL`.
+- `LoyaltyError` (`key`, `code`, `status`), `isLoyaltyError` (also true for
+  an error from another copy of the SDK), `LOYALTY_NOT_FOUND` and
+  `DEFAULT_GATEWAY_URL`.
+- Types `LoyaltySummary`, `LoyaltyMovement`, `LoyaltyMovementType`,
+  `LoyaltyMovementsPage`, `LoyaltyMovementsParams`, `LoyaltyClientOptions`
+  and `LoyaltyCallOptions`.
 
 ## 0.16.0
 

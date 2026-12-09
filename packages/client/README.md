@@ -973,9 +973,9 @@ if (me) {
   me.balance; // points the customer can spend
   me.pending; // earned, not yet available
   me.expiringSoon; // { points, by } (`by` is null when nothing expires)
-  me.tier; // { name, label }
+  me.tier; // { name, label } (`label` may be null), or null without a tier
   me.nextTier; // { name, pointsToGo }, or null at the top tier
-  me.program; // { currency }, or null
+  me.program; // { currency } (`currency` may be null), or null
 }
 
 let page = await loyalty.movements({ limit: 20 });
@@ -986,34 +986,47 @@ while (page.nextCursor) {
 }
 ```
 
-- **`me()`** answers `null` only when the customer has no loyalty account
-  (code `120103001`, `LOYALTY_NOT_FOUND`); every other failure throws.
-- **`movements({ limit?, cursor? })`** returns `{ items, nextCursor }`, newest
-  first; `nextCursor` is `null` on the last page. `limit` is an integer from 1
-  to 50 (anything else rejects with a `TypeError` before a request is sent);
-  `cursor` is the previous page's `nextCursor`. A movement has `type`
-  (`earn`, `release`, `reverse`, `expire`, `adjust`, `convert`; unknown values
-  pass through), `points`, `occurredAt` and, when they apply, `availableAt`,
-  `expiresAt` and `orderId`.
+- **`me()`** answers `null` only when loyalty is not set up for this store
+  (code `120103001`, `LOYALTY_NOT_FOUND`); every other failure throws. A
+  customer without a loyalty account is not `null`: they get a summary with
+  zeros and `tier: null`.
+- **`movements({ limit?, cursor? })`** (`LoyaltyMovementsParams`) returns
+  `{ items, nextCursor }`, newest first; `nextCursor` is `null` on the last
+  page. `limit` is an integer from 1 to 50 (anything else rejects with a
+  `TypeError` before a request is sent); `cursor` is the previous page's
+  `nextCursor`. A movement has `type` (`earn`, `release`, `reverse`,
+  `expire`, `adjust`, `convert`; unknown values pass through), `points`,
+  `occurredAt` and, when they apply, `availableAt`, `expiresAt` and
+  `orderId`.
 - **Options.** `baseUrl` (default `DEFAULT_GATEWAY_URL`), `fetch` and
-  `timeoutMs`; both calls take `{ signal }`.
+  `timeoutMs`; both calls take `{ signal }`. `baseUrl` must be the gateway's
+  public origin: the gateway checks the DPoP proof's URL against it, so a
+  call through another origin (a proxy) gets 401 every time.
 - **React Native.** The session needs a `DpopSigner` that works in the app:
   pass your own to `createSession({ dpop })`, as `webCryptoDpopSigner()`
   needs the Web Crypto API.
-- **Errors.** Every failure is a `LoyaltyError` (a `KonfiqoError`; test with
-  `isLoyaltyError`) with `key`, `code` (the 9-digit wire code, `0` for SDK
-  failures) and `status` (`0` without a response). Switch on `code` or `key`,
-  never on `message`. The SDK's own keys: `network_error`, `timeout`,
-  `aborted`, `invalid_response`, `not_signed_in`, `http_error`.
+- **Errors.** A failed call rejects with a `LoyaltyError` (a `KonfiqoError`;
+  test with `isLoyaltyError`, which also recognises one from another copy of
+  the SDK) with `key`, `code` (the 9-digit wire code, `0` for SDK failures)
+  and `status` (`0` without a response). Switch on `code` or `key`, never on
+  `message`. The SDK's own keys: `network_error`, `timeout`, `aborted`,
+  `invalid_response`, `not_signed_in`, `http_error`. A 401 is retried once
+  after a token refresh; a refresh identity refuses rejects `IdentityError`
+  `session_expired` (sign in again), and a refresh that fails otherwise
+  rejects identity's error (e.g. `network_error`, `timeout`).
 
-  | `code`      | `key`                  | When                                       |
-  | ----------- | ---------------------- | ------------------------------------------ |
-  | `110102001` | `unauthorized`         | The session is not accepted (401).         |
-  | `110406001` | `rate_limited`         | Too many requests.                         |
-  | `110305001` | `upstream_unavailable` | The gateway could not reach loyalty.       |
-  | `120101001` | `invalid_limit`        | `limit` outside 1 to 50.                   |
-  | `120101002` | `invalid_cursor`       | A `cursor` that loyalty does not accept.   |
-  | `120105001` | `loyalty_unavailable`  | The loyalty service cannot answer for now. |
+  | `code`      | `key`                  | When                                                          |
+  | ----------- | ---------------------- | ------------------------------------------------------------- |
+  | `110102001` | `unauthorized`         | The session is not accepted (401).                            |
+  | `110105001` | `identity_unavailable` | The gateway could not reach identity (503).                   |
+  | `110109001` | `internal_error`       | The gateway failed (500).                                     |
+  | `110303001` | `not_found`            | The gateway has no such route (404).                          |
+  | `110406001` | `rate_limited`         | Too many requests.                                            |
+  | `110305001` | `upstream_unavailable` | The gateway could not reach loyalty.                          |
+  | `120101001` | `invalid_limit`        | `limit` outside 1 to 50.                                      |
+  | `120101002` | `invalid_cursor`       | A `cursor` that loyalty does not accept.                      |
+  | `120103001` | `not_found`            | Loyalty is not set up for this store (`me()` answers `null`). |
+  | `120105001` | `loyalty_unavailable`  | The loyalty service cannot answer for now.                    |
 
 ## The `@konfiqo/client` root
 

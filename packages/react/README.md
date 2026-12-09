@@ -291,21 +291,32 @@ const loyalty = createLoyaltyClient({ session }); // create once
   <App />
 </LoyaltyProvider>;
 
-const { summary, status, error, refresh } = useLoyalty();
-const { items, status, error, hasMore, loadingMore, loadMore, refresh } =
-  useLoyaltyMovements({ limit: 20 });
+function Points() {
+  const { summary, status, error, refresh } = useLoyalty();
+  // …
+}
+
+function History() {
+  const { items, status, error, hasMore, loadingMore, loadMore, refresh } =
+    useLoyaltyMovements({ limit: 20 });
+  // …
+}
 ```
 
 - `useLoyalty()` reads `client.me()`. `summary` is null while loading, signed
-  out, or when the customer has no loyalty account (`status` is still
-  `signedIn` then).
+  out, or when loyalty is not set up for the store (`status` is still
+  `signedIn` then). A customer without a loyalty account has a summary with
+  zeros and `tier: null`.
 - `useLoyaltyMovements({ limit })` loads the first page, newest first;
   `loadMore()` appends the next one (a no-op without `hasMore`, while a
   `loadMore` is in flight, or while the first page is being read again) and
   `refresh()` reloads the first page and replaces the list.
-- `status` is `loading` until the first read answers, and `signedOut` on a 401. Under a `SessionProvider` it follows `useSession()`: nothing is read
-  while signed out, and the data is cleared when the customer changes or
-  signs out. A non-401 failure sets `error` and keeps the last data; a
+- `status` is `loading` until the first read answers, and `signedOut` when a
+  read finds no signed-in customer: a 401, `not_signed_in` (no tokens), or
+  `IdentityError` `session_expired` (the refresh was refused); the data is
+  cleared then. Under a `SessionProvider` it follows `useSession()`: nothing
+  is read while signed out, and the data is cleared when the customer changes
+  or signs out. Any other failure sets `error` and keeps the last data; a
   customer who was signed in stays `signedIn`.
 - `useLoyaltyClient()` returns the provider's client. All three hooks throw
   outside a `LoyaltyProvider`.

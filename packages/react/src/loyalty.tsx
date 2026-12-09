@@ -51,6 +51,19 @@ function toError(e: unknown): Error {
   return e instanceof Error ? e : new Error(String(e));
 }
 
+/**
+ * Status after a non-401 error: a customer who was signed in stays so (a
+ * null summary or an empty list are valid data); from `loading`, a signed-in
+ * session gate decides, and without a SessionProvider the read gave no proof.
+ */
+function errorStatus(
+  prev: 'loading' | 'signedOut' | 'signedIn',
+  gate: string,
+): 'signedOut' | 'signedIn' {
+  if (prev === 'signedIn') return 'signedIn';
+  return prev === 'loading' && gate === 'signedIn' ? 'signedIn' : 'signedOut';
+}
+
 function isUnauthorized(e: unknown): boolean {
   return isLoyaltyError(e) && e.status === 401;
 }
@@ -120,7 +133,7 @@ export function useLoyalty(): UseLoyaltyResult {
       const error = toError(e);
       setState((s) => ({
         summary: s.summary,
-        status: s.summary ? 'signedIn' : 'signedOut',
+        status: errorStatus(s.status, gate),
         error,
       }));
     }
@@ -191,6 +204,8 @@ export function useLoyaltyMovements(
   const seq = useRef(0);
   const alive = useRef(true);
   const busy = useRef(false);
+  // A first-page read is in flight: loadMore would use a stale cursor.
+  const refreshing = useRef(false);
   const session = useOptionalSession();
   const gate = session ? session.status : 'any';
   const cid = session?.cid ?? null;
@@ -199,6 +214,7 @@ export function useLoyaltyMovements(
   const refresh = useCallback(async () => {
     const mine = ++seq.current;
     busy.current = false;
+    refreshing.current = false;
     if (gate === 'loading') return;
     if (gate === 'signedOut') {
       readFor.current = null;
@@ -223,9 +239,11 @@ export function useLoyaltyMovements(
     } else {
       setState((s) => (s.loadingMore ? { ...s, loadingMore: false } : s));
     }
+    refreshing.current = true;
     try {
       const page = await client.movements({ limit });
       if (!alive.current || mine !== seq.current) return;
+      refreshing.current = false;
       setState({
         items: page.items,
         status: 'signedIn',
@@ -235,6 +253,7 @@ export function useLoyaltyMovements(
       });
     } catch (e) {
       if (!alive.current || mine !== seq.current) return;
+      refreshing.current = false;
       if (isUnauthorized(e)) {
         setState({
           items: [],
@@ -248,7 +267,7 @@ export function useLoyaltyMovements(
       const error = toError(e);
       setState((s) => ({
         ...s,
-        status: s.items.length > 0 ? 'signedIn' : 'signedOut',
+        status: errorStatus(s.status, gate),
         error,
       }));
     }
@@ -264,7 +283,14 @@ export function useLoyaltyMovements(
 
   const loadMore = useCallback(async () => {
     const { nextCursor, status } = stateRef.current;
-    if (!nextCursor || status !== 'signedIn' || busy.current) return;
+    if (
+      !nextCursor ||
+      status !== 'signedIn' ||
+      busy.current ||
+      refreshing.current
+    ) {
+      return;
+    }
     const mine = seq.current;
     busy.current = true;
     setState((s) => ({ ...s, loadingMore: true }));
@@ -272,6 +298,7 @@ export function useLoyaltyMovements(
       const page = await client.movements({ limit, cursor: nextCursor });
       if (!alive.current || mine !== seq.current) return;
       busy.current = false;
+      if (stateRef.current.nextCursor !== nextCursor) return;
       setState((s) => ({
         items: [...s.items, ...page.items],
         status: 'signedIn',

@@ -288,6 +288,133 @@ describe('useLoyaltyMovements', () => {
   });
 });
 
+describe('useLoyalty / useLoyaltyMovements error status', () => {
+  it('a 503 after a null summary stays signedIn with error', async () => {
+    const client = fakeClient();
+    client.me.mockResolvedValueOnce(null);
+    const { result } = renderHook(() => useLoyalty(), {
+      wrapper: plain(client),
+    });
+    await waitFor(() => expect(result.current.status).toBe('signedIn'));
+    client.me.mockRejectedValueOnce(err(503, 'http_error'));
+    await act(() => result.current.refresh());
+    expect(result.current.status).toBe('signedIn');
+    expect(result.current.summary).toBeNull();
+    expect(result.current.error).toBeInstanceOf(LoyaltyError);
+  });
+
+  it('a 503 after an empty first page stays signedIn with error', async () => {
+    const client = fakeClient();
+    client.movements.mockResolvedValueOnce({ items: [], nextCursor: null });
+    const { result } = renderHook(() => useLoyaltyMovements(), {
+      wrapper: plain(client),
+    });
+    await waitFor(() => expect(result.current.status).toBe('signedIn'));
+    client.movements.mockRejectedValueOnce(err(503, 'http_error'));
+    await act(() => result.current.refresh());
+    expect(result.current.status).toBe('signedIn');
+    expect(result.current.items).toEqual([]);
+    expect(result.current.error).toBeInstanceOf(LoyaltyError);
+  });
+
+  it('a first read failing under a signed-in session is signedIn with error', async () => {
+    const client = fakeClient();
+    client.me.mockRejectedValue(err(503, 'http_error'));
+    const { Wrapper } = sessionWrapper(client, { sub: 'u-1', cid: 'c-1' });
+    const { result } = renderHook(() => useLoyalty(), { wrapper: Wrapper });
+    await waitFor(() => expect(result.current.error).not.toBeNull());
+    expect(result.current.status).toBe('signedIn');
+  });
+});
+
+describe('useLoyaltyMovements refresh vs loadMore', () => {
+  type Page = { items: LoyaltyMovement[]; nextCursor: string | null };
+
+  it('loadMore during a pending refresh is a no-op and the list is the refreshed page', async () => {
+    const client = fakeClient();
+    const fresh = deferred<Page>();
+    client.movements
+      .mockResolvedValueOnce({ items: [mv(1)], nextCursor: 'old' })
+      .mockReturnValueOnce(fresh.promise)
+      .mockResolvedValueOnce({ items: [mv(11)], nextCursor: null });
+    const { result } = renderHook(() => useLoyaltyMovements(), {
+      wrapper: plain(client),
+    });
+    await waitFor(() => expect(result.current.hasMore).toBe(true));
+    let r!: Promise<void>;
+    let m!: Promise<void>;
+    act(() => {
+      r = result.current.refresh();
+      m = result.current.loadMore();
+    });
+    expect(client.movements).toHaveBeenCalledTimes(2);
+    await act(async () => {
+      fresh.resolve({ items: [mv(10)], nextCursor: 'new' });
+      await Promise.all([r, m]);
+    });
+    expect(result.current.items.map((x) => x.points)).toEqual([10]);
+    await act(() => result.current.loadMore());
+    expect(client.movements).toHaveBeenLastCalledWith({
+      limit: undefined,
+      cursor: 'new',
+    });
+  });
+
+  it('refresh drops an in-flight loadMore page, and loadMore stays blocked until it answers', async () => {
+    const client = fakeClient();
+    const late = deferred<Page>();
+    const fresh = deferred<Page>();
+    client.movements
+      .mockResolvedValueOnce({ items: [mv(1)], nextCursor: 'old' })
+      .mockReturnValueOnce(late.promise)
+      .mockReturnValueOnce(fresh.promise);
+    const { result } = renderHook(() => useLoyaltyMovements(), {
+      wrapper: plain(client),
+    });
+    await waitFor(() => expect(result.current.hasMore).toBe(true));
+    let lm!: Promise<void>;
+    let r!: Promise<void>;
+    act(() => {
+      lm = result.current.loadMore();
+    });
+    act(() => {
+      r = result.current.refresh();
+    });
+    act(() => {
+      void result.current.loadMore();
+    });
+    expect(client.movements).toHaveBeenCalledTimes(3);
+    await act(async () => {
+      late.resolve({ items: [mv(2)], nextCursor: null });
+      await lm;
+    });
+    expect(result.current.items.map((x) => x.points)).toEqual([1]);
+    await act(async () => {
+      fresh.resolve({ items: [mv(10)], nextCursor: 'new' });
+      await r;
+    });
+    expect(result.current.items.map((x) => x.points)).toEqual([10]);
+    expect(result.current.hasMore).toBe(true);
+    expect(result.current.loadingMore).toBe(false);
+  });
+
+  it('a loadMore error keeps items, sets error and keeps hasMore', async () => {
+    const client = fakeClient();
+    client.movements
+      .mockResolvedValueOnce({ items: [mv(1)], nextCursor: 'c2' })
+      .mockRejectedValueOnce(err(503, 'http_error'));
+    const { result } = renderHook(() => useLoyaltyMovements(), {
+      wrapper: plain(client),
+    });
+    await waitFor(() => expect(result.current.hasMore).toBe(true));
+    await act(() => result.current.loadMore());
+    expect(result.current.items).toHaveLength(1);
+    expect(result.current.error).toBeInstanceOf(LoyaltyError);
+    expect(result.current.hasMore).toBe(true);
+    expect(result.current.loadingMore).toBe(false);
+  });
+});
+
 describe('useLoyaltyClient', () => {
   it('outside a provider throws', () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});

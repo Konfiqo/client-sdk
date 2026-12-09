@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.17.0
+
+New entry `@konfiqo/client/loyalty`: the signed-in customer's loyalty summary
+and point history through the app gateway.
+
+- `createLoyaltyClient({ session, baseUrl?, fetch?, timeoutMs? })` with
+  `me()` (the summary, or `null` without a loyalty account) and
+  `movements({ limit?, cursor? })` (a page, newest first, with `nextCursor`).
+- `LoyaltyError` (`key`, `code`, `status`), `isLoyaltyError`,
+  `LOYALTY_NOT_FOUND` and `DEFAULT_GATEWAY_URL`.
+
 ## 0.16.0
 
 Version aligned with `@konfiqo/client-react` 0.16.0 (the hooks package, renamed

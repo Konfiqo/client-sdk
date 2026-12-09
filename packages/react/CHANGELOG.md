@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.17.0
+
+- `LoyaltyProvider`, `useLoyaltyClient`, `useLoyalty` and
+  `useLoyaltyMovements` for `@konfiqo/client/loyalty` (summary and paged
+  point history, following `SessionProvider` like `useAccount`).
+- Peer dependency `@konfiqo/client` `0.17.0`.
+
 ## 0.16.0
 
 Renamed from `@konfiqo/react`; the old name is deprecated. The exports are

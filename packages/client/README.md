@@ -21,6 +21,7 @@ npm install @konfiqo/client
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `@konfiqo/client/commerce` | The Storefront API client (`createStorefrontClient`): catalog, carts, checkout, buyer order status and accounts, `StorefrontError`, models, money, cart-id storage. |
 | `@konfiqo/client/identity` | End-user sign-in against the customer identity service (`createIdentityClient`): code sign-in, sign-out, userinfo, account settings, `IdentityError`.               |
+| `@konfiqo/client/loyalty`  | The signed-in customer's loyalty summary and point history through the app gateway (`createLoyaltyClient`), `LoyaltyError`.                                         |
 | `@konfiqo/client`          | `SDK_VERSION`, `DEFAULT_TIMEOUT_MS`, the base error `KonfiqoError`, the request core (`createTransport`) and the end-user session (`createSession`, DPoP, tokens).  |
 
 Browser-only helpers (presenting payment, the checkout challenge) are in
@@ -955,6 +956,65 @@ await identity.signOut(); // revokes the refresh token, clears the store
   `network_error`, `timeout`, `aborted`) and `status` (`0` without a
   response).
 
+## Loyalty
+
+`@konfiqo/client/loyalty` reads the signed-in customer's loyalty summary and
+point history from the app gateway. Every call is signed by the customer's
+`Session` (see above), so sign in first; without tokens a call throws
+`not_signed_in` and sends nothing.
+
+```ts
+import { createLoyaltyClient, isLoyaltyError } from '@konfiqo/client/loyalty';
+
+const loyalty = createLoyaltyClient({ session }); // baseUrl: DEFAULT_GATEWAY_URL
+
+const me = await loyalty.me(); // LoyaltySummary | null
+if (me) {
+  me.balance; // points the customer can spend
+  me.pending; // earned, not yet available
+  me.expiringSoon; // { points, by } (`by` is null when nothing expires)
+  me.tier; // { name, label }
+  me.nextTier; // { name, pointsToGo }, or null at the top tier
+  me.program; // { currency }, or null
+}
+
+let page = await loyalty.movements({ limit: 20 });
+const all = [...page.items];
+while (page.nextCursor) {
+  page = await loyalty.movements({ limit: 20, cursor: page.nextCursor });
+  all.push(...page.items);
+}
+```
+
+- **`me()`** answers `null` only when the customer has no loyalty account
+  (code `120103001`, `LOYALTY_NOT_FOUND`); every other failure throws.
+- **`movements({ limit?, cursor? })`** returns `{ items, nextCursor }`, newest
+  first; `nextCursor` is `null` on the last page. `limit` is an integer from 1
+  to 50 (anything else rejects with a `TypeError` before a request is sent);
+  `cursor` is the previous page's `nextCursor`. A movement has `type`
+  (`earn`, `release`, `reverse`, `expire`, `adjust`, `convert`; unknown values
+  pass through), `points`, `occurredAt` and, when they apply, `availableAt`,
+  `expiresAt` and `orderId`.
+- **Options.** `baseUrl` (default `DEFAULT_GATEWAY_URL`), `fetch` and
+  `timeoutMs`; both calls take `{ signal }`.
+- **React Native.** The session needs a `DpopSigner` that works in the app:
+  pass your own to `createSession({ dpop })`, as `webCryptoDpopSigner()`
+  needs the Web Crypto API.
+- **Errors.** Every failure is a `LoyaltyError` (a `KonfiqoError`; test with
+  `isLoyaltyError`) with `key`, `code` (the 9-digit wire code, `0` for SDK
+  failures) and `status` (`0` without a response). Switch on `code` or `key`,
+  never on `message`. The SDK's own keys: `network_error`, `timeout`,
+  `aborted`, `invalid_response`, `not_signed_in`, `http_error`.
+
+  | `code`      | `key`                  | When                                       |
+  | ----------- | ---------------------- | ------------------------------------------ |
+  | `110102001` | `unauthorized`         | The session is not accepted (401).         |
+  | `110406001` | `rate_limited`         | Too many requests.                         |
+  | `110305001` | `upstream_unavailable` | The gateway could not reach loyalty.       |
+  | `120101001` | `invalid_limit`        | `limit` outside 1 to 50.                   |
+  | `120101002` | `invalid_cursor`       | A `cursor` that loyalty does not accept.   |
+  | `120105001` | `loyalty_unavailable`  | The loyalty service cannot answer for now. |
+
 ## The `@konfiqo/client` root
 
 ```ts
@@ -966,7 +1026,7 @@ import {
 } from '@konfiqo/client';
 ```
 
-- `SDK_VERSION`: the version of this package (`'0.16.0'`).
+- `SDK_VERSION`: the version of this package (`'0.17.0'`).
 - `DEFAULT_TIMEOUT_MS`: the default per-request timeout, `15000`. The same
   binding is also exported by `@konfiqo/client/commerce`.
 - `KonfiqoError`: the base class of every error a client throws.

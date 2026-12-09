@@ -72,9 +72,9 @@ describe('exports', () => {
 });
 
 describe('package.json', () => {
-  it('is @konfiqo/client-react 0.16.0 and ships only dist, README and LICENSE', () => {
+  it('is @konfiqo/client-react 0.17.0 and ships only dist, README and LICENSE', () => {
     expect(pkg.name).toBe('@konfiqo/client-react');
-    expect(pkg.version).toBe('0.16.0');
+    expect(pkg.version).toBe('0.17.0');
     expect(pkg.files).toEqual(['dist', 'README.md', 'LICENSE']);
   });
 
@@ -83,7 +83,7 @@ describe('package.json', () => {
   });
 
   it('takes @konfiqo/client as an exact peer, so app and package share one copy', () => {
-    expect(pkg.peerDependencies?.['@konfiqo/client']).toBe('0.16.0');
+    expect(pkg.peerDependencies?.['@konfiqo/client']).toBe('0.17.0');
     expect(Object.keys(pkg.peerDependencies ?? {}).sort()).toEqual([
       '@konfiqo/client',
       'react',

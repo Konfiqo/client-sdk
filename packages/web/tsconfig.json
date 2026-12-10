@@ -7,6 +7,7 @@
     "paths": {
       "@konfiqo/client": ["../client/src/index.ts"],
       "@konfiqo/client/commerce": ["../client/src/commerce/index.ts"],
+      "@konfiqo/client/loyalty": ["../client/src/loyalty/index.ts"],
       "@konfiqo/client-react": ["../react/src/index.ts"],
       "@konfiqo/web": ["./src/index.ts"]
     }

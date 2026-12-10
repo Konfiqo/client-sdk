@@ -1,13 +1,26 @@
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
+const source = (path: string) =>
+  fileURLToPath(new URL(`../${path}`, import.meta.url));
+
 export default defineConfig({
   resolve: {
-    alias: {
-      '@konfiqo/client/commerce': fileURLToPath(
-        new URL('../client/src/commerce/index.ts', import.meta.url),
-      ),
-    },
+    // The client from source, so tests run without a build.
+    alias: [
+      {
+        find: /^@konfiqo\/client$/,
+        replacement: source('client/src/index.ts'),
+      },
+      {
+        find: /^@konfiqo\/client\/commerce$/,
+        replacement: source('client/src/commerce/index.ts'),
+      },
+      {
+        find: /^@konfiqo\/client\/loyalty$/,
+        replacement: source('client/src/loyalty/index.ts'),
+      },
+    ],
   },
   test: {
     name: 'react',

@@ -18,6 +18,10 @@ export default defineConfig({
         replacement: source('client/src/commerce/index.ts'),
       },
       {
+        find: /^@konfiqo\/client\/loyalty$/,
+        replacement: source('client/src/loyalty/index.ts'),
+      },
+      {
         find: /^@konfiqo\/client-react$/,
         replacement: source('react/src/index.ts'),
       },

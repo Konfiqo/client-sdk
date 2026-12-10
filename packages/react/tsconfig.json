@@ -4,7 +4,9 @@
     "lib": ["ES2022", "DOM"],
     "jsx": "react-jsx",
     "paths": {
-      "@konfiqo/client/commerce": ["../client/src/commerce/index.ts"]
+      "@konfiqo/client": ["../client/src/index.ts"],
+      "@konfiqo/client/commerce": ["../client/src/commerce/index.ts"],
+      "@konfiqo/client/loyalty": ["../client/src/loyalty/index.ts"]
     }
   },
   "include": ["src", "tsup.config.ts", "vitest.config.ts"]

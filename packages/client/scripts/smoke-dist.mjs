@@ -13,18 +13,20 @@ const pkg = JSON.parse(
   readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
 );
 
-for (const [name, root, commerce, identity] of [
+for (const [name, root, commerce, identity, loyalty] of [
   [
     'esm',
     await import('@konfiqo/client'),
     await import('@konfiqo/client/commerce'),
     await import('@konfiqo/client/identity'),
+    await import('@konfiqo/client/loyalty'),
   ],
   [
     'cjs',
     require('@konfiqo/client'),
     require('@konfiqo/client/commerce'),
     require('@konfiqo/client/identity'),
+    require('@konfiqo/client/loyalty'),
   ],
 ]) {
   assert.equal(root.SDK_VERSION, pkg.version, `${name}: SDK_VERSION`);
@@ -137,6 +139,15 @@ for (const [name, root, commerce, identity] of [
     `${name}: dpop`,
   );
   assert.equal((await store.get()).refreshToken, 'rt', `${name}: tokens`);
+
+  // Loyalty: one error base across entries, a client in plain Node.
+  assert.equal(
+    typeof loyalty.createLoyaltyClient,
+    'function',
+    `${name}: loyalty`,
+  );
+  const lerr = new loyalty.LoyaltyError('not_found', 404, 120103001, 'm');
+  assert.ok(lerr instanceof root.KonfiqoError, `${name}: LoyaltyError base`);
 }
 
 // Server-safe: no entry or chunk starts with a 'use client' directive (or
@@ -152,6 +163,8 @@ for (const entry of [
   'commerce/index.cjs',
   'identity/index.js',
   'identity/index.cjs',
+  'loyalty/index.js',
+  'loyalty/index.cjs',
 ]) {
   assert.ok(files.includes(entry), `missing dist/${entry}`);
 }

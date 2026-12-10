@@ -18,6 +18,10 @@ for (const [name, mod] of [
     'useCart',
     'useCheckout',
     'useOrder',
+    'LoyaltyProvider',
+    'useLoyaltyClient',
+    'useLoyalty',
+    'useLoyaltyMovements',
   ]) {
     assert.ok(mod[fn], `${name}: ${fn}`);
   }
@@ -41,7 +45,8 @@ for (const file of ['index.d.ts', 'index.d.cts']) {
     assert.ok(
       s === 'react' ||
         s === '@konfiqo/client' ||
-        s === '@konfiqo/client/commerce',
+        s === '@konfiqo/client/commerce' ||
+        s === '@konfiqo/client/loyalty',
       `${file}: unexpected import ${s}`,
     );
   }

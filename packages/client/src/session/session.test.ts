@@ -1,12 +1,18 @@
 // @vitest-environment node
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { KonfiqoError } from '../errors';
 import { createTransport, type TransportErrors } from '../transport';
 import { webCryptoDpopSigner } from './dpop';
 import { IdentityError } from './errors';
 import { createSession } from './session';
 import { memoryTokenStore, type Tokens } from './token-store';
-import { decodeJws, json, mockFetch, sha256b64url } from './test-helpers';
+import {
+  type Call,
+  decodeJws,
+  json,
+  mockFetch,
+  sha256b64url,
+} from './test-helpers';
 
 const ISSUER = 'https://id.acme.example';
 const API = 'https://shop.acme.example';
@@ -297,17 +303,17 @@ describe('refresh races', () => {
     await store.set(live(1));
     const winner = gate();
     const loser = gate();
-    let n = 0;
-    const { fetch, calls } = mockFetch(async () => {
-      // Identity rotates rt-1 once; the second use is a reuse.
-      if (++n === 1) {
-        await winner.opened;
-        return tokenResponse(2);
-      }
-      await loser.opened;
-      return json({ error: 'invalid_grant', error_description: 'x' }, 400);
-    });
-    const make = async () =>
+    // Each session gets its own fetch, so which one wins does not depend on
+    // which signs its DPoP proof first. Identity rotates rt-1 for `a`; the
+    // second use, by `b`, is a reuse.
+    const calls: Call[] = [];
+    const fetchFor = (g: ReturnType<typeof gate>, answer: () => Response) =>
+      mockFetch(async (call) => {
+        calls.push(call);
+        await g.opened;
+        return answer();
+      }).fetch;
+    const make = async (fetch: typeof globalThis.fetch) =>
       createSession({
         issuer: ISSUER,
         clientId: 'app-1',
@@ -315,10 +321,15 @@ describe('refresh races', () => {
         dpop: await webCryptoDpopSigner(),
         fetch,
       });
-    const [a, b] = [await make(), await make()];
+    const a = await make(fetchFor(winner, () => tokenResponse(2)));
+    const b = await make(
+      fetchFor(loser, () =>
+        json({ error: 'invalid_grant', error_description: 'x' }, 400),
+      ),
+    );
     const pa = a.refresh();
     const pb = b.refresh();
-    await tick();
+    await vi.waitFor(() => expect(calls).toHaveLength(2));
     expect(calls.map((c) => formOf(c.body).refresh_token)).toEqual([
       'rt-1',
       'rt-1',

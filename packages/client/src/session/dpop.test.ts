@@ -1,6 +1,8 @@
 // @vitest-environment node
-import { describe, expect, it } from 'vitest';
+import { createHash } from 'node:crypto';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createDpopProof, webCryptoDpopSigner } from './dpop';
+import type { DpopSigner } from './dpop';
 import { decodeJws, sha256b64url, verifiesWithOwnJwk } from './test-helpers';
 
 describe('webCryptoDpopSigner', () => {
@@ -72,5 +74,53 @@ describe('htm', () => {
       url: 'https://id.acme.example/oauth2/token',
     });
     expect(decodeJws(proof).payload.htm).toBe('POST');
+  });
+});
+
+describe('a signer that brings its own SHA-256 and randomness', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const b64 = (bytes: Uint8Array) => Buffer.from(bytes).toString('base64url');
+
+  it("uses the signer's sha256 and randomBytes", async () => {
+    const digest = new Uint8Array(32).map((_, i) => i + 1);
+    const jwk = await (await webCryptoDpopSigner()).publicJwk();
+    const fake: DpopSigner = {
+      publicJwk: async () => jwk,
+      sign: async (h, p) =>
+        [h, p].map((v) => b64(Buffer.from(JSON.stringify(v)))).join('.') +
+        '.sig',
+      sha256: () => digest,
+      randomBytes: (n) => new Uint8Array(n).fill(7),
+    };
+    vi.stubGlobal('crypto', undefined);
+    const proof = await createDpopProof(fake, {
+      method: 'get',
+      url: 'https://g.test/v1/x?y=1',
+      accessToken: 'at',
+    });
+    const { payload } = decodeJws(proof);
+    expect(payload.ath).toBe(b64(digest));
+    expect(payload.jti).toBe(b64(new Uint8Array(16).fill(7)));
+    expect(payload.htm).toBe('GET');
+    expect(payload.htu).toBe('https://g.test/v1/x');
+  });
+
+  it('signer sha256 matches WebCrypto', async () => {
+    const real = await webCryptoDpopSigner();
+    const custom: DpopSigner = {
+      publicJwk: () => real.publicJwk(),
+      sign: (h, p) => real.sign(h, p),
+      sha256: async (d) =>
+        new Uint8Array(createHash('sha256').update(d).digest()),
+    };
+    const req = {
+      method: 'GET',
+      url: 'https://g.test/x',
+      accessToken: 'abc.def.ghi',
+    };
+    const a = decodeJws(await createDpopProof(custom, req)).payload;
+    const b = decodeJws(await createDpopProof(real, req)).payload;
+    expect(a.ath).toBe(b.ath);
   });
 });

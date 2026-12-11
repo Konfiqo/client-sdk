@@ -1,11 +1,23 @@
 // DPoP proofs (RFC 9449) with WebCrypto: ES256 only, no dependencies.
 
-/** Signs DPoP proofs with one key pair. */
+/**
+ * Signs DPoP proofs with one key pair.
+ *
+ * `publicJwk` and `sign` are required. `sha256` (for the `ath` claim) and
+ * `randomBytes` (for the `jti` claim) are optional: without them
+ * `createDpopProof` uses WebCrypto (`crypto.subtle`, `crypto.getRandomValues`).
+ * Runtimes without WebCrypto, such as React Native on Hermes, must provide
+ * both.
+ */
 export interface DpopSigner {
   /** The public key, as a JWK with only `kty`, `crv`, `x` and `y`. */
   publicJwk(): Promise<JsonWebKey>;
   /** A compact JWS (ES256) of `header` and `payload`. */
   sign(header: object, payload: object): Promise<string>;
+  /** The SHA-256 digest (32 bytes) of `data`; used for `ath`. */
+  sha256?(data: Uint8Array): Promise<Uint8Array> | Uint8Array;
+  /** `length` cryptographically secure random bytes; used for `jti`. */
+  randomBytes?(length: number): Uint8Array;
 }
 
 /** A {@link DpopSigner} over a WebCrypto key pair. */
@@ -82,7 +94,8 @@ export interface DpopRequest {
   accessToken?: string;
 }
 
-function randomId(): string {
+function randomId(signer: DpopSigner): string {
+  if (signer.randomBytes) return b64url(signer.randomBytes(16));
   const bytes = new Uint8Array(16);
   globalThis.crypto.getRandomValues(bytes);
   return b64url(bytes);
@@ -94,15 +107,18 @@ export async function createDpopProof(
   req: DpopRequest,
 ): Promise<string> {
   const payload: Record<string, unknown> = {
-    jti: randomId(),
+    jti: randomId(signer),
     htm: req.method.toUpperCase(),
     // Split, not parsed: the path is compared byte for byte.
     htu: req.url.split(/[?#]/, 1)[0],
     iat: Math.floor(Date.now() / 1000),
   };
   if (req.accessToken !== undefined) {
-    const digest = await subtle().digest('SHA-256', utf8(req.accessToken));
-    payload.ath = b64url(new Uint8Array(digest));
+    const data = utf8(req.accessToken);
+    const digest = signer.sha256
+      ? await signer.sha256(data)
+      : new Uint8Array(await subtle().digest('SHA-256', data));
+    payload.ath = b64url(digest);
   }
   const header = {
     typ: 'dpop+jwt',

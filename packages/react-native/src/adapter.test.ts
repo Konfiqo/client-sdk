@@ -15,6 +15,7 @@ function setup(opts: {
   const session = { signedIn: vi.fn(async () => opts.signedIn ?? true) };
   return {
     identity,
+    session,
     adapter: nativeSessionAdapter(identity as never, session),
   };
 }
@@ -85,5 +86,21 @@ describe('nativeSessionAdapter', () => {
     const { adapter, identity } = setup({});
     await adapter.signOut();
     expect(identity.signOut).toHaveBeenCalledTimes(1);
+  });
+
+  it('signOut resolves when the revoke fails after the local session is cleared', async () => {
+    const { adapter, identity, session } = setup({});
+    identity.signOut.mockRejectedValueOnce(
+      new TypeError('Network request failed'),
+    );
+    session.signedIn.mockResolvedValue(false);
+    await expect(adapter.signOut()).resolves.toBeUndefined();
+  });
+
+  it('signOut rejects when the session is still stored', async () => {
+    const { adapter, identity } = setup({ signedIn: true });
+    const failure = new Error('secure store unavailable');
+    identity.signOut.mockRejectedValueOnce(failure);
+    await expect(adapter.signOut()).rejects.toBe(failure);
   });
 });

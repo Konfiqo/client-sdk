@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.18.1
+
+- `nativeSessionAdapter`: `signOut` resolves when revoking the refresh
+  token fails after the session was cleared on the device, so
+  `SessionProvider` leaves the signed-in state. It still rejects when the
+  session is still stored.
+
 ## 0.18.0
 
 First release.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.1
+
+No changes; released with `@konfiqo/react-native` 0.18.1.
+
 ## 0.18.0
 
 - `StorefrontProvider` and `defaultCartStorage` no longer throw in React

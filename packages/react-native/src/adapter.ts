@@ -7,7 +7,9 @@ import type { SessionAdapter } from '@konfiqo/client-react';
  * A `SessionProvider` adapter over an identity client and a native session.
  * `whoami` is null when signed out (also when the session expired or the
  * server answers 401); any other failure, a network error included, throws
- * so the provider retries instead of signing the user out.
+ * so the provider retries instead of signing the user out. `signOut`
+ * resolves once this device holds no session, even if revoking the refresh
+ * token on the server failed.
  */
 export function nativeSessionAdapter(
   identity: Pick<IdentityClient, 'userinfo' | 'signOut'>,
@@ -38,6 +40,15 @@ export function nativeSessionAdapter(
         throw error;
       }
     },
-    signOut: () => identity.signOut(),
+    async signOut() {
+      try {
+        await identity.signOut();
+      } catch (error) {
+        // identity.signOut clears the stored session before it revokes the
+        // refresh token. When only the revoke failed, this device is signed
+        // out: resolve so SessionProvider leaves the signed-in state.
+        if (await session.signedIn()) throw error;
+      }
+    },
   };
 }

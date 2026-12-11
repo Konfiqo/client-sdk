@@ -1,6 +1,6 @@
 import { createHash, webcrypto } from 'node:crypto';
 import { createDpopProof } from '@konfiqo/client';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { jwkThumbprint, nativeDpopSigner } from './signer';
 
 const utf8 = (s: string) => new TextEncoder().encode(s);
@@ -83,5 +83,50 @@ describe('jwkThumbprint', () => {
       .update(`{"crv":"P-256","kty":"EC","x":"${x}","y":"${y}"}`)
       .digest('base64url');
     expect(jwkThumbprint({ kty: 'EC', crv: 'P-256', x, y })).toBe(expected);
+  });
+});
+
+describe('nativeDpopSigner key handling', () => {
+  it('does no native work on import, only on first use', async () => {
+    vi.resetModules();
+    const mocks = await import('./test-mocks');
+    const spy = vi.spyOn(mocks, 'getRandomBytes');
+    const mod = await import('./signer');
+    mod.jwkThumbprint({ kty: 'EC', crv: 'P-256', x: 'a', y: 'b' });
+    expect(spy).not.toHaveBeenCalled();
+    mod.nativeDpopSigner();
+    expect(spy).toHaveBeenCalled();
+    spy.mockRestore();
+  });
+
+  it('rejects an invalid supplied secretKey', () => {
+    const n = Buffer.from(
+      'ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551',
+      'hex',
+    );
+    for (const bad of [
+      new Uint8Array(31),
+      new Uint8Array(32),
+      new Uint8Array(n),
+    ]) {
+      expect(() => nativeDpopSigner({ secretKey: bad })).toThrow(TypeError);
+    }
+  });
+
+  it('copies a supplied secretKey', async () => {
+    const key = nativeDpopSigner().secretKey;
+    const input = Uint8Array.from(key);
+    const s = nativeDpopSigner({ secretKey: input });
+    input.fill(0);
+    expect(s.secretKey).toEqual(key);
+  });
+
+  it('jwkThumbprint rejects non-EC and incomplete JWKs', () => {
+    expect(() => jwkThumbprint({ kty: 'RSA', n: 'x', e: 'AQAB' })).toThrow(
+      TypeError,
+    );
+    expect(() => jwkThumbprint({ kty: 'EC', crv: 'P-256', x: 'a' })).toThrow(
+      TypeError,
+    );
   });
 });

@@ -39,12 +39,20 @@ const P256 = {
 
 // noble blinds scalar multiplication and signing with randomness, by default
 // from `crypto.getRandomValues`, which Hermes lacks. The stock `p256` export
-// fixes that default at import time, so the curve is built here with the
-// Expo CSPRNG instead.
+// fixes that default at import time, so the curve is built with the Expo
+// CSPRNG instead. Building probes the RNG and precomputes the base point, so
+// it happens on first use, never on import.
 const rng = (length = 32) => getRandomBytes(length);
-const p256 = ecdsa(weierstrass(P256, { randomBytes: rng }), nobleSha256, {
-  randomBytes: rng,
-});
+let curve: ReturnType<typeof ecdsa> | undefined;
+function p256() {
+  return (curve ??= ecdsa(
+    weierstrass(P256, { randomBytes: rng }),
+    nobleSha256,
+    {
+      randomBytes: rng,
+    },
+  ));
+}
 
 const utf8 = (s: string) => new TextEncoder().encode(s);
 
@@ -64,15 +72,26 @@ const b64json = (v: object) => b64url(utf8(JSON.stringify(v)));
 export function nativeDpopSigner(
   options: { secretKey?: Uint8Array } = {},
 ): NativeDpopSigner {
-  const secretKey =
-    options.secretKey ?? p256.utils.randomSecretKey(getRandomBytes(48));
+  const curve = p256();
+  let secretKey: Uint8Array;
+  if (options.secretKey === undefined) {
+    secretKey = curve.utils.randomSecretKey(getRandomBytes(48));
+  } else {
+    // A copy, so the caller mutating its array cannot change the key.
+    secretKey = Uint8Array.from(options.secretKey);
+    if (!curve.utils.isValidSecretKey(secretKey)) {
+      throw new TypeError(
+        'nativeDpopSigner: secretKey is not a valid P-256 secret key',
+      );
+    }
+  }
   let jwk: JsonWebKey | undefined;
   return {
     secretKey,
     async publicJwk() {
       if (!jwk) {
         // Uncompressed point: 0x04 || x (32 bytes) || y (32 bytes).
-        const point = p256.getPublicKey(secretKey, false);
+        const point = curve.getPublicKey(secretKey, false);
         jwk = {
           kty: 'EC',
           crv: 'P-256',
@@ -85,7 +104,7 @@ export function nativeDpopSigner(
     async sign(header, payload) {
       const input = `${b64json(header)}.${b64json(payload)}`;
       // Compact r || s (the JWS form); the message is hashed once (SHA-256).
-      const sig = p256.sign(utf8(input), secretKey, {
+      const sig = curve.sign(utf8(input), secretKey, {
         prehash: true,
         format: 'compact',
       });
@@ -98,6 +117,14 @@ export function nativeDpopSigner(
 
 /** The RFC 7638 thumbprint (SHA-256, base64url) of an EC public JWK. */
 export function jwkThumbprint(jwk: JsonWebKey): string {
+  if (
+    jwk.kty !== 'EC' ||
+    typeof jwk.crv !== 'string' ||
+    typeof jwk.x !== 'string' ||
+    typeof jwk.y !== 'string'
+  ) {
+    throw new TypeError('jwkThumbprint: an EC JWK with crv, x and y expected');
+  }
   const canonical = JSON.stringify({
     crv: jwk.crv,
     kty: jwk.kty,

@@ -1,7 +1,7 @@
 {
   "name": "@konfiqo/react-native",
   "version": "0.18.0",
-  "description": "Konfiqo client support for React Native and Expo: an ES256 DPoP signer in pure JavaScript.",
+  "description": "Konfiqo client support for React Native and Expo: persistent DPoP-bound sessions with a pure-JS ES256 signer, secure token storage and a session adapter.",
   "license": "MIT",
   "keywords": [
     "react-native",
@@ -21,7 +21,7 @@
   "type": "module",
   "sideEffects": false,
   "engines": {
-    "node": ">=20.19"
+    "node": "^20.19.0 || >=22.12.0"
   },
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
@@ -63,8 +63,8 @@
     "@konfiqo/client-react": "0.18.0"
   },
   "dependencies": {
-    "@noble/curves": "^2.0.0",
-    "@noble/hashes": "^2.0.0"
+    "@noble/curves": "^2.5.0",
+    "@noble/hashes": "^2.5.0"
   },
   "peerDependenciesMeta": {
     "expo-crypto": {

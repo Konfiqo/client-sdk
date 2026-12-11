@@ -41,7 +41,7 @@ describe('package.json', () => {
   });
 
   it('needs a Node that can require() ESM-only noble', () => {
-    expect(pkg.engines?.node).toBe('>=20.19');
+    expect(pkg.engines?.node).toBe('^20.19.0 || >=22.12.0');
   });
 
   it('depends on @noble/curves and @noble/hashes only', () => {

@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import * as mocks from './test-mocks';
 import { resetSecureStore, secureStoreEntries } from './test-mocks';
 import { secureTokenStore } from './token-store';
 
@@ -76,5 +77,29 @@ describe('secureTokenStore', () => {
     for (const value of secureStoreEntries().values()) {
       expect(bytes(value)).toBeLessThan(2048);
     }
+  });
+
+  it('writes the refresh record before the access token', async () => {
+    const spy = vi.spyOn(mocks, 'setItemAsync');
+    await secureTokenStore({ jkt: 'A' }).set(tokens);
+    expect(spy.mock.calls.map(([k]) => k)).toEqual([
+      'konfiqo.session.refresh',
+      'konfiqo.session.access',
+    ]);
+    spy.mockRestore();
+  });
+
+  it('a new refresh record with the old access token reads as signed in', async () => {
+    const store = secureTokenStore({ jkt: 'A' });
+    await store.set(tokens);
+    secureStoreEntries().set(
+      'konfiqo.session.refresh',
+      JSON.stringify({ refreshToken: 'new-refresh', expiresAt: 1, jkt: 'A' }),
+    );
+    expect(await store.get()).toEqual({
+      accessToken: 'access-token',
+      refreshToken: 'new-refresh',
+      expiresAt: 1,
+    });
   });
 });

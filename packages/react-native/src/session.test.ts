@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import * as mocks from './test-mocks';
 import { createNativeSession } from './session';
 import { jwkThumbprint, nativeDpopSigner } from './signer';
 import { resetSecureStore, secureStoreEntries } from './test-mocks';
@@ -79,5 +80,45 @@ describe('createNativeSession', () => {
     await createNativeSession({ ...options, prefix: 'app' });
     expect(secureStoreEntries().has('app.dpop')).toBe(true);
     expect(secureStoreEntries().has('konfiqo.session.dpop')).toBe(false);
+  });
+});
+
+describe('createNativeSession key handling', () => {
+  it('concurrent first launches share one key', async () => {
+    vi.resetModules();
+    const m = await import('./test-mocks');
+    const { createNativeSession: create } = await import('./session');
+    const spy = vi.spyOn(m, 'setItemAsync');
+    m.resetSecureStore();
+    await Promise.all([create(options), create(options)]);
+    expect(
+      spy.mock.calls.filter(([k]) => k === 'konfiqo.session.dpop'),
+    ).toHaveLength(1);
+    spy.mockRestore();
+  });
+
+  it('treats a throwing key read as a missing key', async () => {
+    await createNativeSession(options);
+    await (await tokenStoreFor(await storedSigner())).set(tokens);
+    const old = secureStoreEntries().get('konfiqo.session.dpop');
+    const spy = vi
+      .spyOn(mocks, 'getItemAsync')
+      .mockImplementation(async (k: string) => {
+        if (k === 'konfiqo.session.dpop') throw new Error('keystore');
+        return secureStoreEntries().get(k) ?? null;
+      });
+    const session = await createNativeSession(options);
+    spy.mockRestore();
+    expect(secureStoreEntries().get('konfiqo.session.dpop')).not.toBe(old);
+    expect(await session.signedIn()).toBe(false);
+  });
+
+  it('rejects when storing the new key fails', async () => {
+    const spy = vi
+      .spyOn(mocks, 'setItemAsync')
+      .mockRejectedValue(new Error('full'));
+    await expect(createNativeSession(options)).rejects.toThrow('full');
+    spy.mockRestore();
+    await expect(createNativeSession(options)).resolves.toBeDefined();
   });
 });

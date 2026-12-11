@@ -32,7 +32,13 @@ function b64urlDecode(value: string): Uint8Array {
 }
 
 async function loadOrCreateSigner(keyName: string): Promise<NativeDpopSigner> {
-  const stored = await getItemAsync(keyName);
+  let stored: string | null = null;
+  try {
+    stored = await getItemAsync(keyName);
+  } catch {
+    // An unreadable entry (e.g. a Keystore entry lost in a backup restore)
+    // is treated like a missing key.
+  }
   if (stored !== null) {
     try {
       return nativeDpopSigner({ secretKey: b64urlDecode(stored) });
@@ -46,6 +52,20 @@ async function loadOrCreateSigner(keyName: string): Promise<NativeDpopSigner> {
   return signer;
 }
 
+// In-flight key loads by storage name, so two sessions created before the key
+// exists share one key instead of racing to store two.
+const pending = new Map<string, Promise<NativeDpopSigner>>();
+
+function signerFor(keyName: string): Promise<NativeDpopSigner> {
+  const inFlight = pending.get(keyName);
+  if (inFlight) return inFlight;
+  const promise = loadOrCreateSigner(keyName).finally(() => {
+    pending.delete(keyName);
+  });
+  pending.set(keyName, promise);
+  return promise;
+}
+
 /**
  * A persistent {@link Session} for an app: the DPoP key and the tokens live
  * in `expo-secure-store`. The key is created on first use and kept; tokens
@@ -55,7 +75,7 @@ export async function createNativeSession(
   options: NativeSessionOptions,
 ): Promise<Session> {
   const prefix = options.prefix ?? DEFAULT_PREFIX;
-  const signer = await loadOrCreateSigner(`${prefix}.dpop`);
+  const signer = await signerFor(`${prefix}.dpop`);
   const tokenStore = secureTokenStore({
     jkt: jwkThumbprint(await signer.publicJwk()),
     prefix,

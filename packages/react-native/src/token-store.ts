@@ -17,6 +17,13 @@ export const DEFAULT_PREFIX = 'konfiqo.session';
  * access token and the refresh record are two entries so each stays under
  * the 2048-byte limit of a secure store value. Tokens bound to another key
  * (`jkt` differs) or only half stored read as signed out and are cleared.
+ *
+ * `set` writes the refresh record first, then the access token. A crash
+ * between the writes leaves the old access token with the new refresh
+ * record: the old access token's 401 triggers a refresh with the new refresh
+ * token, so there is no sign-out and no replay of a rotated token. On a first
+ * sign-in a crash leaves a refresh record without an access token, which
+ * reads as signed out and is cleared.
  */
 export function secureTokenStore(options: SecureTokenStoreOptions): TokenStore {
   const prefix = options.prefix ?? DEFAULT_PREFIX;
@@ -63,7 +70,6 @@ export function secureTokenStore(options: SecureTokenStoreOptions): TokenStore {
       };
     },
     async set(tokens: Tokens): Promise<void> {
-      await setItemAsync(accessKey, tokens.accessToken);
       await setItemAsync(
         refreshKey,
         JSON.stringify({
@@ -72,6 +78,7 @@ export function secureTokenStore(options: SecureTokenStoreOptions): TokenStore {
           jkt: options.jkt,
         }),
       );
+      await setItemAsync(accessKey, tokens.accessToken);
     },
     clear,
   };

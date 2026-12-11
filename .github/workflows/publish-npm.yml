@@ -10,7 +10,7 @@ concurrency:
 
 jobs:
   publish:
-    name: Publish @konfiqo/client, @konfiqo/client-react and @konfiqo/web
+    name: Publish @konfiqo/client, @konfiqo/client-react, @konfiqo/web and @konfiqo/react-native
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
     environment: npm-publish
@@ -41,7 +41,7 @@ jobs:
           node-version: 26
           cache: npm
           registry-url: https://registry.npmjs.org
-      - name: Tag must equal all three package versions
+      - name: Tag must equal all four package versions
         env:
           TAG: ${{ github.ref_name }}
         run: |
@@ -49,8 +49,9 @@ jobs:
           client="$(node -p "require('./packages/client/package.json').version")"
           react="$(node -p "require('./packages/react/package.json').version")"
           web="$(node -p "require('./packages/web/package.json').version")"
-          if [ "$version" != "$client" ] || [ "$version" != "$react" ] || [ "$version" != "$web" ]; then
-            echo "::error::tag $TAG does not match client $client, react $react and web $web"
+          native="$(node -p "require('./packages/react-native/package.json').version")"
+          if [ "$version" != "$client" ] || [ "$version" != "$react" ] || [ "$version" != "$web" ] || [ "$version" != "$native" ]; then
+            echo "::error::tag $TAG does not match client $client, react $react, web $web and react-native $native"
             exit 1
           fi
       # Trusted publishing: npm exchanges this job's GitHub OIDC token
@@ -68,6 +69,7 @@ jobs:
       - run: npm run build -w packages/client
       - run: npm run build -w packages/react
       - run: npm run build -w packages/web
+      - run: npm run build -w packages/react-native
       - run: npm run test:parity
       - name: Publish @konfiqo/client
         run: |
@@ -111,3 +113,17 @@ jobs:
             exit 1
           fi
           npm publish --provenance --access public -w packages/web
+      - name: Publish @konfiqo/react-native
+        run: |
+          name="$(node -p "require('./packages/react-native/package.json').name")"
+          version="$(node -p "require('./packages/react-native/package.json').version")"
+          if out="$(npm view "$name@$version" version 2>&1)"; then
+            if [ "$(tail -n 1 <<< "$out")" = "$version" ]; then
+              echo "::notice::$name@$version is already published; skipping"
+              exit 0
+            fi
+          elif ! grep -q 'E404' <<<"$out"; then
+            echo "::error::could not check the registry for $name@$version: $out"
+            exit 1
+          fi
+          npm publish --provenance --access public -w packages/react-native

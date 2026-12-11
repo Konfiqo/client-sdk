@@ -465,6 +465,8 @@ export function defaultCartStorage(): CartIdStorage | null {
   } catch {
     local = null;
   }
+  // React Native: a `window` with neither localStorage nor a cookie jar.
+  if (!local && typeof document === 'undefined') return null;
   const cookie = cookieCartStorage();
   const attempt = (f: () => void): boolean => {
     try {

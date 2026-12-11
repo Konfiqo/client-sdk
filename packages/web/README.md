@@ -7,8 +7,8 @@ analytics and ad pixels.
 
 - ESM + CJS + `.d.ts`. One runtime dependency: `@markdoc/markdoc` (store
   content).
-- Peer dependencies: `@konfiqo/client` `0.17.0`; for `@konfiqo/web/react`
-  also `@konfiqo/client-react` `0.17.0` and `react` ≥ 18 (optional otherwise).
+- Peer dependencies: `@konfiqo/client` `0.18.0`; for `@konfiqo/web/react`
+  also `@konfiqo/client-react` `0.18.0` and `react` ≥ 18 (optional otherwise).
   Install them yourself, so your code and this package share one
   `StorefrontError` class and one `<StorefrontProvider>` context.
 - Importing is safe on the server: nothing touches `window`, `document` or

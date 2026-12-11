@@ -122,7 +122,13 @@ export function StorefrontProvider({
   useEffect(() => () => cart.abortReads(), [cart]);
   // Another tab changed this store's cart id: follow it.
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    // React Native has a `window` without event listeners.
+    if (
+      typeof window === 'undefined' ||
+      typeof window.addEventListener !== 'function'
+    ) {
+      return;
+    }
     const onStorage = (e: StorageEvent) => {
       const storage = cart.currentStorage();
       if (!storage) return;

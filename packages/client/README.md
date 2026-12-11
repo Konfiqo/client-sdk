@@ -899,6 +899,10 @@ await identity.userinfo(); // { sub, email, email_verified, … }
 await identity.signOut(); // revokes the refresh token, clears the store
 ```
 
+- **React Native.** `@konfiqo/react-native` provides `createNativeSession`
+  (key and tokens in `expo-secure-store`, no WebCrypto). A custom
+  `DpopSigner` may also supply `sha256(data)` and `randomBytes(length)`,
+  which `createDpopProof` then uses instead of `crypto`.
 - **Keys.** `webCryptoDpopSigner()` makes an ES256 (P-256) key pair whose
   private key is not extractable. Tokens only work with the key they were
   issued for: keep `signer.keyPair` (a `CryptoKeyPair`, storable as is in
@@ -1002,8 +1006,9 @@ while (page.nextCursor) {
   `timeoutMs`; both calls take `{ signal }`. `baseUrl` must be the gateway's
   public origin: the gateway checks the DPoP proof's URL against it, so a
   call through another origin (a proxy) gets 401 every time.
-- **React Native.** The session needs a `DpopSigner` that works in the app:
-  pass your own to `createSession({ dpop })`, as `webCryptoDpopSigner()`
+- **React Native.** Use [`@konfiqo/react-native`](../react-native/README.md):
+  `createNativeSession` gives a `Session` with a DPoP signer that works in
+  the app and tokens in `expo-secure-store`, as `webCryptoDpopSigner()`
   needs the Web Crypto API.
 - **Errors.** A failed call rejects with a `LoyaltyError` (a `KonfiqoError`;
   test with `isLoyaltyError`, which also recognises one from another copy of
@@ -1039,7 +1044,7 @@ import {
 } from '@konfiqo/client';
 ```
 
-- `SDK_VERSION`: the version of this package (`'0.17.0'`).
+- `SDK_VERSION`: the version of this package (`'0.18.0'`).
 - `DEFAULT_TIMEOUT_MS`: the default per-request timeout, `15000`. The same
   binding is also exported by `@konfiqo/client/commerce`.
 - `KonfiqoError`: the base class of every error a client throws.

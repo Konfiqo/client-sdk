@@ -19,6 +19,9 @@ const ENTRIES = {
   '@konfiqo/client-react': 'packages/react/dist/index',
   '@konfiqo/web': 'packages/web/dist/index',
   '@konfiqo/web/react': 'packages/web/dist/react/index',
+  // New in 0.18.0: no 0.12.1 baseline, so no map.json names; listed so the
+  // stray-name check covers it.
+  '@konfiqo/react-native': 'packages/react-native/dist/index',
 } as const;
 type Entry = keyof typeof ENTRIES;
 

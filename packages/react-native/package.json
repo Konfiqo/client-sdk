@@ -1,0 +1,80 @@
+{
+  "name": "@konfiqo/react-native",
+  "version": "0.18.0",
+  "description": "Konfiqo client support for React Native and Expo: persistent DPoP-bound sessions with a pure-JS ES256 signer, secure token storage and a session adapter.",
+  "license": "MIT",
+  "keywords": [
+    "react-native",
+    "expo",
+    "dpop",
+    "konfiqo"
+  ],
+  "homepage": "https://github.com/Konfiqo/client-sdk/tree/main/packages/react-native#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Konfiqo/client-sdk.git",
+    "directory": "packages/react-native"
+  },
+  "bugs": {
+    "url": "https://github.com/Konfiqo/client-sdk/issues"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsup && node scripts/smoke-dist.mjs",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "@konfiqo/client": "0.18.0",
+    "expo-crypto": "*",
+    "expo-secure-store": "*",
+    "@konfiqo/client-react": "0.18.0"
+  },
+  "devDependencies": {
+    "@konfiqo/client": "0.18.0",
+    "@konfiqo/client-react": "0.18.0"
+  },
+  "dependencies": {
+    "@noble/curves": "^2.5.0",
+    "@noble/hashes": "^2.5.0"
+  },
+  "peerDependenciesMeta": {
+    "expo-crypto": {
+      "optional": true
+    },
+    "expo-secure-store": {
+      "optional": true
+    },
+    "@konfiqo/client-react": {
+      "optional": true
+    }
+  }
+}

@@ -15,7 +15,7 @@ polyfills.
 
 ```tsx
 import { useEffect, useState } from 'react';
-import { ActivityIndicator } from 'react-native';
+import { ActivityIndicator, Text } from 'react-native';
 import { createIdentityClient } from '@konfiqo/client/identity';
 import { SessionProvider } from '@konfiqo/client-react';
 import {
@@ -38,10 +38,13 @@ const ready = createNativeSession({ issuer, clientId }).then((session) => {
 
 export function App() {
   const [native, setNative] = useState<Awaited<typeof ready> | null>(null);
+  const [error, setError] = useState<Error | null>(null);
   useEffect(() => {
-    void ready.then(setNative);
+    ready.then(setNative, setError);
   }, []);
 
+  if (error)
+    return <Text>Could not start: {error.message}. Restart the app.</Text>;
   if (!native) return <ActivityIndicator />;
   return (
     <SessionProvider adapter={native.adapter}>

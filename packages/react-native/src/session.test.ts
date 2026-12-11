@@ -90,10 +90,22 @@ describe('createNativeSession key handling', () => {
     const { createNativeSession: create } = await import('./session');
     const spy = vi.spyOn(m, 'setItemAsync');
     m.resetSecureStore();
-    await Promise.all([create(options), create(options)]);
+    const [a, b] = await Promise.all([create(options), create(options)]);
     expect(
       spy.mock.calls.filter(([k]) => k === 'konfiqo.session.dpop'),
     ).toHaveLength(1);
+    const signer = nativeDpopSigner({
+      secretKey: fromB64url(
+        m.secureStoreEntries().get('konfiqo.session.dpop')!,
+      ),
+    });
+    const { secureTokenStore: store } = await import('./token-store');
+    await store({ jkt: jwkThumbprint(await signer.publicJwk()) }).set(tokens);
+    const request = { method: 'GET', url: 'https://gateway.test/v1/x' };
+    const jwkA = decodePart((await a.authorize(request)).dpop!, 0).jwk;
+    const jwkB = decodePart((await b.authorize(request)).dpop!, 0).jwk;
+    expect(jwkThumbprint(jwkA)).toBe(jwkThumbprint(jwkB));
+    expect(jwkThumbprint(jwkA)).toBe(jwkThumbprint(await signer.publicJwk()));
     spy.mockRestore();
   });
 

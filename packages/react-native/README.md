@@ -8,8 +8,8 @@ npm install @konfiqo/react-native @konfiqo/client @konfiqo/client-react
 npx expo install expo-crypto expo-secure-store
 ```
 
-Peer dependencies: `@konfiqo/client` `0.18.0` (exact), `expo-crypto` and
-`expo-secure-store`; `@konfiqo/client-react` `0.18.0` is optional (types of
+Peer dependencies: `@konfiqo/client` `0.18.1` (exact), `expo-crypto` and
+`expo-secure-store`; `@konfiqo/client-react` `0.18.1` is optional (types of
 `nativeSessionAdapter` only). No side effects on import, no global
 polyfills.
 

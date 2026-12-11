@@ -33,9 +33,9 @@ describe('exports', () => {
 });
 
 describe('package.json', () => {
-  it('is @konfiqo/react-native at 0.18.0 and ships only dist, README and LICENSE', () => {
+  it('is @konfiqo/react-native at 0.18.1 and ships only dist, README and LICENSE', () => {
     expect(pkg.name).toBe('@konfiqo/react-native');
-    expect(pkg.version).toBe('0.18.0');
+    expect(pkg.version).toBe('0.18.1');
     expect(pkg.files).toEqual(['dist', 'README.md', 'LICENSE']);
     expect(pkg.sideEffects).toBe(false);
   });
@@ -53,8 +53,8 @@ describe('package.json', () => {
 
   it('takes the client as an exact peer and the Expo modules as optional peers', () => {
     expect(pkg.peerDependencies).toEqual({
-      '@konfiqo/client': '0.18.0',
-      '@konfiqo/client-react': '0.18.0',
+      '@konfiqo/client': '0.18.1',
+      '@konfiqo/client-react': '0.18.1',
       'expo-crypto': '*',
       'expo-secure-store': '*',
     });

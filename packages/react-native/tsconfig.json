@@ -1,0 +1,12 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM"],
+    "paths": {
+      "@konfiqo/client": ["../client/src/index.ts"],
+      "@konfiqo/client/commerce": ["../client/src/commerce/index.ts"],
+      "@konfiqo/client/loyalty": ["../client/src/loyalty/index.ts"]
+    }
+  },
+  "include": ["src", "tsup.config.ts", "vitest.config.ts"]
+}

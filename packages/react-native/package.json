@@ -1,0 +1,75 @@
+{
+  "name": "@konfiqo/react-native",
+  "version": "0.17.0",
+  "description": "Konfiqo client support for React Native and Expo: an ES256 DPoP signer in pure JavaScript.",
+  "license": "MIT",
+  "keywords": [
+    "react-native",
+    "expo",
+    "dpop",
+    "konfiqo"
+  ],
+  "homepage": "https://github.com/Konfiqo/client-sdk/tree/main/packages/react-native#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Konfiqo/client-sdk.git",
+    "directory": "packages/react-native"
+  },
+  "bugs": {
+    "url": "https://github.com/Konfiqo/client-sdk/issues"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=20"
+  },
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "@konfiqo/client": "0.17.0",
+    "expo-crypto": "*",
+    "expo-secure-store": "*"
+  },
+  "devDependencies": {
+    "@konfiqo/client": "0.17.0"
+  },
+  "dependencies": {
+    "@noble/curves": "^2.0.0",
+    "@noble/hashes": "^2.0.0"
+  },
+  "peerDependenciesMeta": {
+    "expo-crypto": {
+      "optional": true
+    },
+    "expo-secure-store": {
+      "optional": true
+    }
+  }
+}

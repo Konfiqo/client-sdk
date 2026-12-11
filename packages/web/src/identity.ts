@@ -93,6 +93,31 @@ export interface BrowserLoginStart {
   challenge: SignInChallengeInfo;
 }
 
+/**
+ * A browser settings flow of the signed-in buyer: pass it back to its
+ * steps. Its CSRF token is sent with every step.
+ */
+export interface BrowserSettingsFlow {
+  id: string;
+  /** When the flow expires (RFC 3339, UTC); start a new one after. */
+  expiresAt: string;
+  /** What the flow can change (`code`, and `password` when offered). */
+  methods: string[];
+  /** The tenant's password policy (`'off'` when the server does not say). */
+  passwordPolicy: PasswordPolicy;
+  /** Whether the buyer has a password: show set, or change and remove. */
+  passwordSet: boolean;
+  /** The flow's CSRF token, sent back with every step. */
+  csrfToken: string;
+}
+
+/** The answer of a settings password step: the flow is done. */
+export interface BrowserPasswordResult {
+  state: 'done';
+  /** Whether the buyer has a password now. */
+  passwordSet: boolean;
+}
+
 /** Who the browser session is (`whoami`). */
 export interface BrowserSessionInfo {
   /** The identity's id. */
@@ -160,6 +185,56 @@ export interface BrowserIdentity {
     password: string,
     options?: BrowserIdentityCallOptions,
   ): Promise<BrowserSignInResult>;
+  /**
+   * Opens a settings flow for the signed-in buyer
+   * (`POST /self-service/settings/browser`; `session_invalid` 401 when
+   * signed out).
+   */
+  startSettings(
+    options?: BrowserIdentityCallOptions,
+  ): Promise<BrowserSettingsFlow>;
+  /**
+   * Sends a re-verification code to one of the buyer's own identifiers
+   * (`{method: 'code', identifier, intent: 'reverify'}`). Setting or
+   * removing a password needs it first.
+   */
+  requestReverifyCode(
+    flow: BrowserSettingsFlow,
+    identifier: string,
+    options?: BrowserIdentityCallOptions,
+  ): Promise<void>;
+  /** Checks the re-verification code; the flow stays open. */
+  checkCode(
+    flow: BrowserSettingsFlow,
+    code: string,
+    options?: BrowserIdentityCallOptions,
+  ): Promise<{ state: 'reverified' }>;
+  /**
+   * Sets or replaces the password (after `checkCode`, else 403
+   * `reverification_required`). Ends the buyer's other sessions.
+   */
+  setSettingsPassword(
+    flow: BrowserSettingsFlow,
+    password: string,
+    options?: BrowserIdentityCallOptions,
+  ): Promise<BrowserPasswordResult>;
+  /**
+   * Changes the password with the current one (a wrong one is
+   * `invalid_credentials`). Ends the buyer's other sessions.
+   */
+  changePassword(
+    flow: BrowserSettingsFlow,
+    passwords: { current: string; next: string },
+    options?: BrowserIdentityCallOptions,
+  ): Promise<BrowserPasswordResult>;
+  /**
+   * Removes the password (after `checkCode`; `password_not_allowed` unless
+   * the policy is `'optional'`). Ends the buyer's other sessions.
+   */
+  removePassword(
+    flow: BrowserSettingsFlow,
+    options?: BrowserIdentityCallOptions,
+  ): Promise<BrowserPasswordResult>;
   /** The signed-in session, or null (`GET /sessions/whoami` 401). */
   whoami(
     options?: BrowserIdentityCallOptions,
@@ -253,15 +328,53 @@ function startOf(w: WireStart): BrowserLoginStart {
   };
 }
 
-function flowPath(flow: BrowserLoginFlow): string {
+function flowPath(
+  flow: { id: string; csrfToken: string },
+  kind: 'login' | 'settings' = 'login',
+): string {
   const id = flow?.id;
   if (typeof id !== 'string' || !id || id === '.' || id === '..') {
-    throw new TypeError('login flow: invalid flow id');
+    throw new TypeError(`${kind} flow: invalid flow id`);
   }
   if (typeof flow.csrfToken !== 'string' || !flow.csrfToken) {
-    throw new TypeError('login flow: missing csrfToken');
+    throw new TypeError(`${kind} flow: missing csrfToken`);
   }
-  return `/self-service/login/flows/${encodeURIComponent(id)}`;
+  return `/self-service/${kind}/flows/${encodeURIComponent(id)}`;
+}
+
+interface WireSettings {
+  id?: unknown;
+  expires_at?: unknown;
+  methods?: unknown;
+  password_policy?: unknown;
+  password_set?: unknown;
+  csrf_token?: unknown;
+}
+
+function settingsOf(w: WireSettings): BrowserSettingsFlow {
+  if (typeof w?.id !== 'string' || !w.id) throw invalid('The flow has no id');
+  if (typeof w.csrf_token !== 'string' || !w.csrf_token) {
+    throw invalid('The flow has no CSRF token');
+  }
+  return {
+    id: w.id,
+    expiresAt: typeof w.expires_at === 'string' ? w.expires_at : '',
+    methods: Array.isArray(w.methods)
+      ? w.methods.filter((m): m is string => typeof m === 'string')
+      : [],
+    passwordPolicy: policyOf(w.password_policy),
+    passwordSet: w.password_set === true,
+    csrfToken: w.csrf_token,
+  };
+}
+
+function passwordResultOf(
+  res: { state?: unknown; password_set?: unknown } | undefined,
+): BrowserPasswordResult {
+  if (res?.state !== 'done' || typeof res.password_set !== 'boolean') {
+    throw invalid('The password step answered no state');
+  }
+  return { state: 'done', passwordSet: res.password_set };
 }
 
 /**
@@ -287,6 +400,21 @@ export function createBrowserIdentity(
     errors,
   });
   const include = { credentials: true } as const;
+
+  /** A settings flow step; adds the flow's CSRF token to the body. */
+  const settingsStep = (
+    flow: BrowserSettingsFlow,
+    body: Record<string, string | boolean>,
+    o: BrowserIdentityCallOptions | undefined,
+  ) =>
+    request<{ state?: unknown; password_set?: unknown } | undefined>(
+      'POST',
+      () => flowPath(flow, 'settings'),
+      { ...body, csrf_token: flow.csrfToken },
+      o,
+      undefined,
+      include,
+    );
 
   /** A login flow step (the body carries the CSRF token). */
   const step = (
@@ -370,6 +498,61 @@ export function createBrowserIdentity(
           { method: 'password', password, csrf_token: flow.csrfToken },
           o,
         ),
+      );
+    },
+
+    async startSettings(o) {
+      return settingsOf(
+        await request<WireSettings>(
+          'POST',
+          () => '/self-service/settings/browser',
+          undefined,
+          o,
+          undefined,
+          include,
+        ),
+      );
+    },
+
+    async requestReverifyCode(flow, identifier, o) {
+      await settingsStep(
+        flow,
+        { method: 'code', identifier, intent: 'reverify' },
+        o,
+      );
+    },
+
+    async checkCode(flow, code, o) {
+      const res = await settingsStep(flow, { method: 'code', code }, o);
+      if (res?.state !== 'reverified') {
+        throw invalid('The code check answered no reverified state');
+      }
+      return { state: 'reverified' };
+    },
+
+    async setSettingsPassword(flow, password, o) {
+      return passwordResultOf(
+        await settingsStep(flow, { method: 'password', password }, o),
+      );
+    },
+
+    async changePassword(flow, passwords, o) {
+      return passwordResultOf(
+        await settingsStep(
+          flow,
+          {
+            method: 'password',
+            password: passwords.next,
+            current_password: passwords.current,
+          },
+          o,
+        ),
+      );
+    },
+
+    async removePassword(flow, o) {
+      return passwordResultOf(
+        await settingsStep(flow, { method: 'password', remove: true }, o),
       );
     },
 

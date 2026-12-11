@@ -35,6 +35,13 @@ settings, for tenants whose identity password policy is not `off`.
   `BrowserLoginFlow` gains `passwordPolicy`. New types `PasswordPolicy`,
   `BrowserSignInResult`, `BrowserPasswordRequired`,
   `BrowserLoginStartOptions`.
+- `@konfiqo/web` password settings for the account page:
+  - `startSettings()`: a `BrowserSettingsFlow` with `passwordSet`,
+    `passwordPolicy`, `methods` and `csrfToken`;
+  - `requestReverifyCode(flow, identifier)` and `checkCode(flow, code)`;
+  - `setSettingsPassword(flow, password)`,
+    `changePassword(flow, { current, next })` and `removePassword(flow)`,
+    which resolve `BrowserPasswordResult`, `{ state: 'done', passwordSet }`.
 - Migrating: code that reads `verifyCode(...).registered` must first check
   for `'state' in result`; a flow literal typed `BrowserLoginFlow` needs
   `passwordPolicy`.

@@ -233,6 +233,47 @@ await identity.setPassword(recovery.flow, newPassword); // session cookie set
   with `password_not_allowed` where the flow does not offer `password`.
   Setting a password ends the buyer's other sessions.
 
+### Password settings
+
+The account page sets, changes or removes the signed-in buyer's password
+through a browser settings flow (cookie session, CSRF token; no Turnstile).
+
+```ts
+const flow = await identity.startSettings();
+// flow.passwordSet: show "Şifre belirle", or "Şifreyi değiştir" and
+// "Şifreyi kaldır"; flow.passwordPolicy: hide removal unless 'optional'.
+
+// Set (or replace without the current one), or remove: re-verify first.
+await identity.requestReverifyCode(flow, 'buyer@acme.example');
+await identity.checkCode(flow, code); // { state: 'reverified' }
+await identity.setSettingsPassword(flow, password); // { state: 'done', passwordSet: true }
+// or: await identity.removePassword(flow); // { state: 'done', passwordSet: false }
+
+// Change with the current password (no code needed).
+const changing = await identity.startSettings();
+await identity.changePassword(changing, { current, next });
+```
+
+- `startSettings()` (`POST /self-service/settings/browser`) answers a
+  `BrowserSettingsFlow`: `id`, `expiresAt`, `methods`, `passwordPolicy`,
+  `passwordSet` and `csrfToken`. Signed out, it rejects with
+  `session_invalid` (401).
+- `requestReverifyCode(flow, identifier)` sends a code to one of the
+  buyer's own identifiers (`intent: 'reverify'`); `checkCode(flow, code)`
+  resolves `{ state: 'reverified' }` and keeps the flow open.
+- `setSettingsPassword(flow, password)`,
+  `changePassword(flow, { current, next })` and `removePassword(flow)`
+  resolve `{ state: 'done', passwordSet }` (`BrowserPasswordResult`) and
+  end the flow: start a new one for the next change. Every password write ends the buyer's other
+  sessions; this one stays signed in.
+- Errors: `reverification_required` (403, set or remove without
+  `checkCode`), `invalid_credentials` (wrong current password),
+  `password_not_allowed` (the flow does not offer `password`, or removal
+  under policy `'required'`), the rule errors of `setPassword` above,
+  `invalid_code`, `csrf_failed`, `origin_not_allowed`.
+- The settings call is named `setSettingsPassword` because `setPassword`
+  is the login flow's `password_required` step.
+
 ## React components (`@konfiqo/web/react`)
 
 Client components (the build is marked `"use client"`) for use under a

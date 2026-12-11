@@ -21,6 +21,14 @@ export default defineConfig({
         find: /^@konfiqo\/client\/loyalty$/,
         replacement: source('client/src/loyalty/index.ts'),
       },
+      {
+        find: /^@konfiqo\/client\/identity$/,
+        replacement: source('client/src/identity/index.ts'),
+      },
+      {
+        find: /^@konfiqo\/client-react$/,
+        replacement: source('react/src/index.ts'),
+      },
       // The Expo modules need a native runtime; tests use in-memory mocks.
       { find: /^expo-crypto$/, replacement: mocks },
       { find: /^expo-secure-store$/, replacement: mocks },

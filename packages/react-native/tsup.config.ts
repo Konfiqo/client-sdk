@@ -13,6 +13,8 @@ export default defineConfig({
     '@konfiqo/client',
     '@konfiqo/client/commerce',
     '@konfiqo/client/loyalty',
+    '@konfiqo/client/identity',
+    '@konfiqo/client-react',
     'expo-crypto',
     'expo-secure-store',
     /^@noble\//,

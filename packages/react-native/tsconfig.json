@@ -2,10 +2,13 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "lib": ["ES2022", "DOM"],
+    "jsx": "react-jsx",
     "paths": {
       "@konfiqo/client": ["../client/src/index.ts"],
       "@konfiqo/client/commerce": ["../client/src/commerce/index.ts"],
-      "@konfiqo/client/loyalty": ["../client/src/loyalty/index.ts"]
+      "@konfiqo/client/identity": ["../client/src/identity/index.ts"],
+      "@konfiqo/client/loyalty": ["../client/src/loyalty/index.ts"],
+      "@konfiqo/client-react": ["../react/src/index.ts"]
     }
   },
   "include": ["src", "tsup.config.ts", "vitest.config.ts"]

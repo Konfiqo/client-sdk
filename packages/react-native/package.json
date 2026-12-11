@@ -55,10 +55,12 @@
   "peerDependencies": {
     "@konfiqo/client": "0.17.0",
     "expo-crypto": "*",
-    "expo-secure-store": "*"
+    "expo-secure-store": "*",
+    "@konfiqo/client-react": "0.17.0"
   },
   "devDependencies": {
-    "@konfiqo/client": "0.17.0"
+    "@konfiqo/client": "0.17.0",
+    "@konfiqo/client-react": "0.17.0"
   },
   "dependencies": {
     "@noble/curves": "^2.0.0",
@@ -69,6 +71,9 @@
       "optional": true
     },
     "expo-secure-store": {
+      "optional": true
+    },
+    "@konfiqo/client-react": {
       "optional": true
     }
   }

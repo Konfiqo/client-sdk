@@ -1,6 +1,6 @@
 {
   "name": "@konfiqo/react-native",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "description": "Konfiqo client support for React Native and Expo: an ES256 DPoP signer in pure JavaScript.",
   "license": "MIT",
   "keywords": [
@@ -21,7 +21,7 @@
   "type": "module",
   "sideEffects": false,
   "engines": {
-    "node": ">=20"
+    "node": ">=20.19"
   },
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
@@ -48,19 +48,19 @@
     "access": "public"
   },
   "scripts": {
-    "build": "tsup",
+    "build": "tsup && node scripts/smoke-dist.mjs",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run"
   },
   "peerDependencies": {
-    "@konfiqo/client": "0.17.0",
+    "@konfiqo/client": "0.18.0",
     "expo-crypto": "*",
     "expo-secure-store": "*",
-    "@konfiqo/client-react": "0.17.0"
+    "@konfiqo/client-react": "0.18.0"
   },
   "devDependencies": {
-    "@konfiqo/client": "0.17.0",
-    "@konfiqo/client-react": "0.17.0"
+    "@konfiqo/client": "0.18.0",
+    "@konfiqo/client-react": "0.18.0"
   },
   "dependencies": {
     "@noble/curves": "^2.0.0",

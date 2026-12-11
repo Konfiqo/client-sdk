@@ -1,18 +1,72 @@
 # @konfiqo/react-native
 
-Konfiqo client support for React Native and Expo.
+Konfiqo client support for React Native and Expo: a persistent end-user
+session with DPoP-bound tokens, in `expo-secure-store`, working in Expo Go.
 
-- `nativeDpopSigner()`: an ES256 DPoP signer in pure JavaScript
-  (`@noble/curves`), for runtimes without WebCrypto. Pass it to the client
-  wherever a `DpopSigner` is expected. `sha256` and `randomBytes` are
-  provided, so `createDpopProof` never touches `crypto.subtle`.
-- `jwkThumbprint(jwk)`: the RFC 7638 thumbprint of a public JWK.
-
-Peer dependencies: `@konfiqo/client` `0.17.0`, `expo-crypto` and
-`expo-secure-store`. No side effects on import and no global polyfills.
-
-```ts
-import { nativeDpopSigner } from '@konfiqo/react-native';
-
-const signer = nativeDpopSigner(); // or { secretKey } to restore a stored key
+```sh
+npm install @konfiqo/react-native @konfiqo/client @konfiqo/client-react
+npx expo install expo-crypto expo-secure-store
 ```
+
+Peer dependencies: `@konfiqo/client` `0.18.0` (exact), `expo-crypto` and
+`expo-secure-store`; `@konfiqo/client-react` `0.18.0` is optional (types of
+`nativeSessionAdapter` only). No side effects on import, no global
+polyfills.
+
+```tsx
+import { createIdentityClient } from '@konfiqo/client/identity';
+import { SessionProvider } from '@konfiqo/client-react';
+import {
+  createNativeSession,
+  nativeSessionAdapter,
+} from '@konfiqo/react-native';
+
+const issuer = 'https://id.acme.example';
+const clientId = 'acme-app'; // a native client of that issuer
+
+const session = await createNativeSession({ issuer, clientId });
+const identity = createIdentityClient({ issuer, clientId, session });
+const adapter = nativeSessionAdapter(identity, session);
+
+export function App() {
+  return (
+    <SessionProvider adapter={adapter}>{/* your screens */}</SessionProvider>
+  );
+}
+```
+
+Sign in with `identity.startLogin()`, `requestCode` and `verifyCode` (see
+`@konfiqo/client`); pass `session` to `createStorefrontClient` or
+`createLoyaltyClient` to sign their calls.
+
+## Exports
+
+- `createNativeSession({ issuer, clientId, fetch?, prefix? })`: a `Session`
+  whose DPoP key and tokens persist in the secure store. The key is created
+  on first use. Tokens are bound to the key by its JWK thumbprint; if the key
+  is missing or invalid, a new one is made and the old tokens are cleared
+  (the user signs in again).
+- `secureTokenStore({ jkt, prefix? })`: the `TokenStore` alone.
+- `nativeDpopSigner({ secretKey? })`: an ES256 `DpopSigner` in pure
+  JavaScript (`@noble/curves`), with `sha256` and `randomBytes` supplied so
+  `createDpopProof` never touches `crypto.subtle`.
+- `jwkThumbprint(jwk)`: the RFC 7638 thumbprint of a public JWK.
+- `nativeSessionAdapter(identity, session)`: the `SessionProvider` adapter.
+  `whoami` is `null` when signed out; a network error throws, so the
+  provider retries instead of signing the user out.
+
+## Storage and security
+
+Entries in `expo-secure-store` (Keychain / Keystore), default prefix
+`konfiqo.session`: `<prefix>.dpop` (the private key), `<prefix>.access` and
+`<prefix>.refresh` (`{ refreshToken, expiresAt, jkt }`). Each stays under
+the 2048-byte limit of a secure store value.
+
+The key is generated and used in JavaScript: it is protected by the secure
+store at rest, but it is **not hardware-backed** and is present in app memory
+while signing. This is the price of working in Expo Go; a token stolen
+without the key stays useless, but code running inside the app can use the
+key.
+
+`@konfiqo/react-native` needs Node >= 20.19 for the CommonJS build (tooling
+only; apps are bundled by Metro).

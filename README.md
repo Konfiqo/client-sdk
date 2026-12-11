@@ -3,18 +3,20 @@
 Client packages for building on the Konfiqo APIs, starting with
 storefronts on Konfiqo commerce.
 
-| Package           | npm                     | Entries                                                 | What it is                                                                                                      |
-| ----------------- | ----------------------- | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `packages/client` | `@konfiqo/client`       | `@konfiqo/client`, `/commerce`, `/identity`, `/loyalty` | Platform-neutral typed clients (browser, Node ≥ 20, workers, server components, React Native). No dependencies. |
-| `packages/react`  | `@konfiqo/client-react` | `@konfiqo/client-react`                                 | Provider and hooks for React, on `@konfiqo/client`. No browser-only code.                                       |
-| `packages/web`    | `@konfiqo/web`          | `@konfiqo/web`, `/react`                                | Browser parts: payment, Turnstile challenges, browser sign-in, and React components (content, consent, pixels). |
+| Package                 | npm                     | Entries                                                 | What it is                                                                                                      |
+| ----------------------- | ----------------------- | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `packages/client`       | `@konfiqo/client`       | `@konfiqo/client`, `/commerce`, `/identity`, `/loyalty` | Platform-neutral typed clients (browser, Node ≥ 20, workers, server components, React Native). No dependencies. |
+| `packages/react`        | `@konfiqo/client-react` | `@konfiqo/client-react`                                 | Provider and hooks for React, on `@konfiqo/client`. No browser-only code.                                       |
+| `packages/web`          | `@konfiqo/web`          | `@konfiqo/web`, `/react`                                | Browser parts: payment, Turnstile challenges, browser sign-in, and React components (content, consent, pixels). |
+| `packages/react-native` | `@konfiqo/react-native` | `@konfiqo/react-native`                                 | React Native and Expo: ES256 DPoP signer in pure JavaScript, secure-store token store, persistent session.      |
 
 `@konfiqo/react` 0.x is deprecated and moved to `@konfiqo/client-react`; `@konfiqo/react` 1.x is the Konfiqo design system.
 
 Start with the [`@konfiqo/client` README](packages/client/README.md), which
 includes [building your own storefront](packages/client/README.md#build-your-own-storefront)
 on a store domain, then the [`@konfiqo/client-react`](packages/react/README.md) and
-[`@konfiqo/web`](packages/web/README.md) READMEs.
+[`@konfiqo/web`](packages/web/README.md) READMEs; for React Native and Expo,
+[`@konfiqo/react-native`](packages/react-native/README.md).
 
 ## Moving from `@konfiqo/storefront-sdk` and `@konfiqo/storefront-react`
 
@@ -58,7 +60,7 @@ npm ci
 npm run typecheck
 npm run lint         # eslint + prettier --check
 npm test
-npm run build        # client, then react, then web
+npm run build        # client, react, web, then react-native
 npm run test:parity  # after build: every 0.12.1 name is still exported (bar intentional removals)
 ```
 
@@ -70,20 +72,21 @@ and `@konfiqo/storefront-react` 0.12.1 exported) through
 
 ## Publish
 
-CI publishes all three packages when a tag `vX.Y.Z` is pushed
+CI publishes all four packages when a tag `vX.Y.Z` is pushed
 (`.github/workflows/publish-npm.yml`). The workflow fails unless `X.Y.Z`
 equals the version in `packages/client/package.json`,
-`packages/react/package.json` and `packages/web/package.json`; it then runs
+`packages/react/package.json`, `packages/web/package.json` and
+`packages/react-native/package.json`; it then runs
 `npm ci`, the tests, the build and the parity test, and publishes
-`@konfiqo/client`, then `@konfiqo/client-react`, then `@konfiqo/web`, in separate
-steps, with npm provenance. Only tags on commits reachable from `main`
+`@konfiqo/client`, then `@konfiqo/client-react`, then `@konfiqo/web`, then
+`@konfiqo/react-native`, in separate steps, with npm provenance. Only tags on commits reachable from `main`
 publish. The job runs in the `npm-publish` GitHub environment and uses npm
 trusted publishing (GitHub OIDC): no npm token is stored in the repository.
 
-To release, bump the version in all three packages (and `SDK_VERSION` in
+To release, bump the version in all four packages (and `SDK_VERSION` in
 `packages/client/src/index.ts`, and the exact `@konfiqo/client` /
-`@konfiqo/client-react` peer and dev versions in `packages/react` and
-`packages/web`), update the changelogs, merge, then:
+`@konfiqo/client-react` peer and dev versions in `packages/react`,
+`packages/web` and `packages/react-native`), update the changelogs, merge, then:
 
 ```sh
 git tag vX.Y.Z && git push origin vX.Y.Z

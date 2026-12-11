@@ -11,7 +11,7 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint . && prettier --check .",
     "test": "npm run test --workspaces --if-present",
-    "build": "npm run build -w packages/client && npm run build -w packages/react && npm run build -w packages/web",
+    "build": "npm run build -w packages/client && npm run build -w packages/react && npm run build -w packages/web && npm run build -w packages/react-native",
     "format": "prettier --write .",
     "test:parity": "vitest run --config test/vitest.config.ts"
   },

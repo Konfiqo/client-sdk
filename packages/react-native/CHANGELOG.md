@@ -1,7 +1,20 @@
 # Changelog
 
-## 0.17.0
+## 0.18.0
 
-- First release: `nativeDpopSigner`, an ES256 DPoP signer in pure
-  JavaScript for React Native and Expo (no WebCrypto needed), and
-  `jwkThumbprint` (RFC 7638).
+First release.
+
+- `nativeDpopSigner`, an ES256 DPoP signer in pure JavaScript for React
+  Native and Expo (no WebCrypto needed; `sha256` and `randomBytes` are
+  supplied), and `jwkThumbprint` (RFC 7638).
+- `secureTokenStore`, a `TokenStore` over `expo-secure-store`: the access
+  token and the refresh record are separate entries, and tokens bound to
+  another key read as signed out.
+- `createNativeSession`, a persistent `Session`: the DPoP key and the tokens
+  live in `expo-secure-store` under `<prefix>.dpop`, `<prefix>.access` and
+  `<prefix>.refresh` (default prefix `konfiqo.session`). A missing or
+  invalid key is replaced and the old tokens are cleared: sign in again.
+- `nativeSessionAdapter`, a `SessionProvider` adapter for
+  `@konfiqo/client-react`; a network failure throws instead of signing out.
+- Needs Node >= 20.19 for the CommonJS build (it `require()`s the ESM-only
+  `@noble/*` packages).

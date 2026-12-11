@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.18.0
+
+- `DpopSigner` has two optional members, `sha256(data)` and
+  `randomBytes(length)`. `createDpopProof` uses them for the `ath` hash and
+  the `jti` when present, and `crypto.subtle` / `crypto.getRandomValues`
+  otherwise, so a signer for a runtime without WebCrypto (React Native) can
+  supply its own. Browser and Node behaviour without them is unchanged.
+- New companion package `@konfiqo/react-native` (see its changelog).
+
 ## 0.17.0
 
 New entry `@konfiqo/client/loyalty`: the signed-in customer's loyalty summary

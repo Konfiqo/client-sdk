@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.18.0
+
+- `StorefrontProvider` and `defaultCartStorage` no longer throw in React
+  Native, where `window` exists without `addEventListener`, `localStorage`
+  or a `document`: the provider skips the cross-tab listener, and
+  `defaultCartStorage()` answers `null` (pass your own `cartStorage` to keep
+  the cart id across restarts).
+- Peer dependency `@konfiqo/client` `0.18.0`.
+
 ## 0.17.0
 
 - `LoyaltyProvider`, `useLoyaltyClient`, `useLoyalty` and

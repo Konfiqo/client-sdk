@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.19.0
+
+No changes; released with the password sign-in of `@konfiqo/client` 0.19.0.
+Peer dependency `@konfiqo/client` `0.19.0`.
+
 ## 0.18.1
 
 No changes; released with `@konfiqo/react-native` 0.18.1.

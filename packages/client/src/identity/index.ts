@@ -7,10 +7,13 @@ export type {
   IdentityClientOptions,
   IdentityFlow,
   LoginFlow,
+  PasswordPolicy,
+  PasswordRequired,
   SettingsFlow,
   SettingsResult,
   SettingsStep,
   SignInResult,
+  StartLoginOptions,
   UserInfo,
 } from './client';
 export { IdentityError } from '../session/errors';

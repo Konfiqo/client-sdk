@@ -7,8 +7,8 @@ analytics and ad pixels.
 
 - ESM + CJS + `.d.ts`. One runtime dependency: `@markdoc/markdoc` (store
   content).
-- Peer dependencies: `@konfiqo/client` `0.18.1`; for `@konfiqo/web/react`
-  also `@konfiqo/client-react` `0.18.1` and `react` ≥ 18 (optional otherwise).
+- Peer dependencies: `@konfiqo/client` `0.19.0`; for `@konfiqo/web/react`
+  also `@konfiqo/client-react` `0.19.0` and `react` ≥ 18 (optional otherwise).
   Install them yourself, so your code and this package share one
   `StorefrontError` class and one `<StorefrontProvider>` context.
 - Importing is safe on the server: nothing touches `window`, `document` or
@@ -166,7 +166,11 @@ if (store.identity) {
   const { flow, challenge } = await identity.start();
   // Render challenge.siteKey with <SignInChallenge> (or renderTurnstile).
   await identity.requestCode(flow, 'buyer@acme.example', turnstileToken);
-  const { registered } = await identity.verifyCode(flow, '123456');
+  const result = await identity.verifyCode(flow, '123456');
+  if ('state' in result) {
+    // 'password_required': no session yet, set a password on the same flow
+    await identity.setPassword(flow, 'a long passphrase');
+  }
   await identity.whoami(); // { sub, cid }, or null when signed out
   await sf.account.get(); // the signed-in buyer's account
   await identity.signOut();
@@ -185,7 +189,49 @@ if (store.identity) {
 
 With React, give `browserSessionAdapter(identity)` to `SessionProvider`
 of `@konfiqo/client-react`: `useSession()` and `useAccount()` then follow the
-cookie session; call `useSession().refresh()` after `verifyCode`.
+cookie session; call `useSession().refresh()` after `verifyCode`,
+`signInWithPassword` or `setPassword`.
+
+### Passwords
+
+Each flow carries the tenant's `passwordPolicy` (`'off'`, `'optional'` or
+`'required'`; `'off'` when the server does not say). `password` is in
+`flow.methods` when this client may use it.
+
+```ts
+const { flow } = await identity.start();
+const { registered, passwordSet } = await identity.signInWithPassword(
+  flow,
+  'buyer@acme.example',
+  password,
+  turnstileToken, // a fresh token of the flow's challenge, like requestCode
+);
+
+// "Şifremi unuttum": code, then a new password.
+const recovery = await identity.start({ intent: 'recover' });
+await identity.requestCode(recovery.flow, email, turnstileToken);
+await identity.verifyCode(recovery.flow, code); // { state: 'password_required' }
+await identity.setPassword(recovery.flow, newPassword); // session cookie set
+```
+
+- `signInWithPassword(flow, identifier, password, turnstileToken)` sends
+  the CSRF token and the Turnstile token. One `invalid_credentials` (400)
+  covers an unknown identifier, a missing or wrong password and a blocked
+  password path; `method_not_allowed` when the flow does not offer
+  `password`. It resolves `{ registered, passwordSet }`
+  (`BrowserSignInResult`).
+- `verifyCode` resolves `{ state: 'password_required' }`
+  (`BrowserPasswordRequired`) instead of a sign-in when a password must be
+  set first: a recovery, or policy `'required'` on an account without one.
+  No session cookie is set yet.
+- `setPassword(flow, password)` completes that step (CSRF token only, no
+  Turnstile) and sets the session cookie. Rule refusals:
+  `password_too_short`, `password_too_long` (8 to 128 characters),
+  `password_too_common`, `password_contains_identifier`;
+  `password_not_allowed` after the tenant turned passwords off.
+- `start({ intent: 'recover' })` (`BrowserLoginStartOptions`) is refused
+  with `password_not_allowed` where the flow does not offer `password`.
+  Setting a password ends the buyer's other sessions.
 
 ## React components (`@konfiqo/web/react`)
 
@@ -279,7 +325,7 @@ challengeRef.current?.reset(); // tokens are single-use
 The Turnstile widget of a browser login flow, rendered with
 `renderTurnstile` like `<CheckoutChallenge>`; an empty `siteKey` renders an
 empty `<div>`. It does not reset itself: call `reset()` after every code
-request. The widget is removed on unmount.
+request or password sign-in. The widget is removed on unmount.
 
 ### Store content and blog
 

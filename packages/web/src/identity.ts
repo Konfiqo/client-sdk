@@ -28,21 +28,57 @@ export interface BrowserIdentityCallOptions {
   signal?: AbortSignal;
 }
 
-/** A browser login flow: pass it back to `requestCode` and `verifyCode`. */
+/** Options of {@link BrowserIdentity.start}. */
+export interface BrowserLoginStartOptions extends BrowserIdentityCallOptions {
+  /**
+   * `'recover'` ("Şifremi unuttum"): after the code, set a new password
+   * (`setPassword`). Refused with `password_not_allowed` where the flow
+   * does not offer `password`.
+   */
+  intent?: 'recover';
+}
+
+/**
+ * The tenant's password policy: `off` (codes only), `optional` (a password
+ * can be set and used) or `required` (every account needs one).
+ */
+export type PasswordPolicy = 'off' | 'optional' | 'required';
+
+/** A browser login flow: pass it back to its steps. */
 export interface BrowserLoginFlow {
   id: string;
   /** When the flow expires (RFC 3339, UTC); start a new one after. */
   expiresAt: string;
-  /** How the flow can be completed (`code`). */
+  /** How the flow can be completed (`code`, and `password` when offered). */
   methods: string[];
+  /** The tenant's password policy (`'off'` when the server does not say). */
+  passwordPolicy: PasswordPolicy;
   /** The flow's CSRF token, sent back with every step. */
   csrfToken: string;
 }
 
+/** A completed browser sign-in: the session cookie is set. */
+export interface BrowserSignInResult {
+  /** `true` when this sign-in created the account. */
+  registered: boolean;
+  /** Whether the account has a password now. */
+  passwordSet: boolean;
+}
+
 /**
- * The challenge the code request needs: render Cloudflare Turnstile with
- * `siteKey` (`<SignInChallenge>` of `@konfiqo/web/react`, or
- * `renderTurnstile`) and pass its token to `requestCode`.
+ * The code matched, but no session yet: the user must set a password first
+ * (a `recover` flow, or policy `required` without one). Call `setPassword`
+ * on the same flow.
+ */
+export interface BrowserPasswordRequired {
+  state: 'password_required';
+}
+
+/**
+ * The challenge the code request and the password sign-in need: render
+ * Cloudflare Turnstile with `siteKey` (`<SignInChallenge>` of
+ * `@konfiqo/web/react`, or `renderTurnstile`) and pass its token to
+ * `requestCode` or `signInWithPassword`.
  */
 export interface SignInChallengeInfo {
   provider: 'turnstile';
@@ -71,11 +107,15 @@ export interface BrowserSessionInfo {
  * same-origin `/auth` proxy. The page never sees a token; every request
  * sends `credentials: 'include'`. Errors are `IdentityError`s of
  * `@konfiqo/client` (switch on `code`: `challenge_failed`, `csrf_failed`,
- * `invalid_code`, `flow_not_found`, `too_many_code_requests`, …).
+ * `invalid_code`, `flow_not_found`, `too_many_code_requests`,
+ * `invalid_credentials`, `password_too_short`, …).
  */
 export interface BrowserIdentity {
-  /** Opens a login flow (`POST /self-service/login/browser`). */
-  start(options?: BrowserIdentityCallOptions): Promise<BrowserLoginStart>;
+  /**
+   * Opens a login flow (`POST /self-service/login/browser`); `intent:
+   * 'recover'` starts a password recovery.
+   */
+  start(options?: BrowserLoginStartOptions): Promise<BrowserLoginStart>;
   /**
    * Sends a sign-in code to `identifier` (an email or a phone number),
    * with the challenge's single-use `turnstileToken`.
@@ -86,12 +126,40 @@ export interface BrowserIdentity {
     turnstileToken: string,
     options?: BrowserIdentityCallOptions,
   ): Promise<void>;
-  /** Checks the code; on success identity sets the session cookie. */
+  /**
+   * Checks the code; on success identity sets the session cookie. Resolves
+   * `{state: 'password_required'}` instead (no session yet) when a password
+   * must be set first: call `setPassword`.
+   */
   verifyCode(
     flow: BrowserLoginFlow,
     code: string,
     options?: BrowserIdentityCallOptions,
-  ): Promise<{ registered: boolean }>;
+  ): Promise<BrowserSignInResult | BrowserPasswordRequired>;
+  /**
+   * Signs in with an identifier and a password, with the challenge's
+   * single-use `turnstileToken`; on success identity sets the session
+   * cookie. One `invalid_credentials` covers every refusal;
+   * `method_not_allowed` when the flow does not offer `password`.
+   */
+  signInWithPassword(
+    flow: BrowserLoginFlow,
+    identifier: string,
+    password: string,
+    turnstileToken: string,
+    options?: BrowserIdentityCallOptions,
+  ): Promise<BrowserSignInResult>;
+  /**
+   * The `password_required` step: sets the password (no Turnstile token);
+   * on success identity sets the session cookie. Rule refusals:
+   * `password_too_short`, `password_too_long`, `password_too_common`,
+   * `password_contains_identifier`.
+   */
+  setPassword(
+    flow: BrowserLoginFlow,
+    password: string,
+    options?: BrowserIdentityCallOptions,
+  ): Promise<BrowserSignInResult>;
   /** The signed-in session, or null (`GET /sessions/whoami` 401). */
   whoami(
     options?: BrowserIdentityCallOptions,
@@ -129,8 +197,30 @@ interface WireStart {
   id?: unknown;
   expires_at?: unknown;
   methods?: unknown;
+  password_policy?: unknown;
   csrf_token?: unknown;
   challenge?: { provider?: unknown; site_key?: unknown } | null;
+}
+
+const POLICIES: readonly string[] = ['off', 'optional', 'required'];
+
+function policyOf(value: unknown): PasswordPolicy {
+  return typeof value === 'string' && POLICIES.includes(value)
+    ? (value as PasswordPolicy)
+    : 'off';
+}
+
+interface WireSignIn {
+  state?: unknown;
+  registered?: unknown;
+  password_set?: unknown;
+}
+
+function signInOf(res: WireSignIn | undefined): BrowserSignInResult {
+  return {
+    registered: res?.registered === true,
+    passwordSet: res?.password_set === true,
+  };
 }
 
 function startOf(w: WireStart): BrowserLoginStart {
@@ -153,6 +243,7 @@ function startOf(w: WireStart): BrowserLoginStart {
     methods: Array.isArray(w.methods)
       ? w.methods.filter((m): m is string => typeof m === 'string')
       : [],
+    passwordPolicy: policyOf(w.password_policy),
     csrfToken: w.csrf_token,
   };
   return {
@@ -197,13 +288,30 @@ export function createBrowserIdentity(
   });
   const include = { credentials: true } as const;
 
+  /** A login flow step (the body carries the CSRF token). */
+  const step = (
+    flow: BrowserLoginFlow,
+    body: Record<string, string>,
+    o: BrowserIdentityCallOptions | undefined,
+  ) =>
+    request<WireSignIn | undefined>(
+      'POST',
+      () => flowPath(flow),
+      body,
+      o,
+      undefined,
+      include,
+    );
+
   return {
     async start(o) {
+      const body: Record<string, string> = { client_id: clientId };
+      if (o?.intent !== undefined) body.intent = o.intent;
       return startOf(
         await request<WireStart>(
           'POST',
           () => '/self-service/login/browser',
-          { client_id: clientId },
+          body,
           o,
           undefined,
           include,
@@ -228,15 +336,41 @@ export function createBrowserIdentity(
     },
 
     async verifyCode(flow, code, o) {
-      const res = await request<{ registered?: unknown }>(
-        'POST',
-        () => flowPath(flow),
+      const res = await step(
+        flow,
         { method: 'code', code, csrf_token: flow.csrfToken },
         o,
-        undefined,
-        include,
       );
-      return { registered: res?.registered === true };
+      if (res?.state === 'password_required') {
+        return { state: 'password_required' };
+      }
+      return signInOf(res);
+    },
+
+    async signInWithPassword(flow, identifier, password, turnstileToken, o) {
+      return signInOf(
+        await step(
+          flow,
+          {
+            method: 'password',
+            identifier,
+            password,
+            csrf_token: flow.csrfToken,
+            turnstile_token: turnstileToken,
+          },
+          o,
+        ),
+      );
+    },
+
+    async setPassword(flow, password, o) {
+      return signInOf(
+        await step(
+          flow,
+          { method: 'password', password, csrf_token: flow.csrfToken },
+          o,
+        ),
+      );
     },
 
     async whoami(o) {

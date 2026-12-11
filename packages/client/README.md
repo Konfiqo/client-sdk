@@ -894,11 +894,41 @@ const identity = createIdentityClient({
 
 const flow = await identity.startLogin();
 await identity.requestCode(flow, 'buyer@acme.example'); // or a phone number
-const { registered } = await identity.verifyCode(flow, '123456');
+const result = await identity.verifyCode(flow, '123456');
+if ('state' in result) {
+  // 'password_required': no session yet, set a password on the same flow
+  await identity.setPassword(flow, 'a long passphrase');
+}
 await identity.userinfo(); // { sub, email, email_verified, … }
 await identity.signOut(); // revokes the refresh token, clears the store
 ```
 
+- **Passwords.** Each flow carries the tenant's `passwordPolicy`
+  (`'off'`, `'optional'` or `'required'`; `'off'` when the server does not
+  say). `password` is in `flow.methods` when this client may use it.
+  - `identity.signInWithPassword(flow, identifier, password)` signs in with
+    a DPoP proof of the session's key and stores the tokens like
+    `verifyCode`. It resolves `{ registered, passwordSet }`
+    (`SignInResult`). One `invalid_credentials` (400) covers an unknown
+    identifier, a missing or wrong password and a blocked password path;
+    `method_not_allowed` when the flow does not offer `password`.
+  - `identity.verifyCode(flow, code)` resolves
+    `{ state: 'password_required' }` (`PasswordRequired`) instead of a
+    sign-in when a password must be set first: a recovery, or policy
+    `'required'` on an account without one. Nothing is stored yet.
+  - `identity.setPassword(flow, password)` completes that step with the
+    same session (identity binds the step to the key that checked the
+    code; another key gets `invalid_request`) and stores the tokens. Rule
+    refusals: `password_too_short`, `password_too_long` (8 to 128
+    characters), `password_too_common`, `password_contains_identifier`;
+    `password_not_allowed` after the tenant turned passwords off.
+  - `identity.startLogin({ intent: 'recover' })` ("Şifremi unuttum") starts
+    a recovery: `requestCode`, `verifyCode` (answers `password_required`),
+    then `setPassword`. It is refused with `password_not_allowed` where the
+    flow does not offer `password`. Setting a password ends the user's
+    other sessions.
+  - Types: `PasswordPolicy`, `PasswordRequired`, `SignInResult`,
+    `StartLoginOptions` (`intent` plus `signal`).
 - **React Native.** `@konfiqo/react-native` provides `createNativeSession`
   (key and tokens in `expo-secure-store`, no WebCrypto). A custom
   `DpopSigner` may also supply `sha256(data)` and `randomBytes(length)`,
@@ -952,10 +982,23 @@ await identity.signOut(); // revokes the refresh token, clears the store
 - **Settings.** `identity.startSettings()` and
   `identity.submitSettings(flow, step)` change an email or phone, re-verify
   or delete the account (`{method: 'delete_account', code}` also clears the
-  tokens).
+  tokens). A settings flow also has `passwordSet` (whether the user has a
+  password). The password steps answer `{ state: 'done', passwordSet }`:
+  - `{method: 'password', password}` sets or replaces the password. It
+    needs a code re-verification in the same flow first
+    (`{method: 'code', identifier, intent: 'reverify'}`, then the code),
+    else 403 `reverification_required`.
+  - `{method: 'password', password, current_password}` changes it; a wrong
+    current password is `invalid_credentials`.
+  - `{method: 'password', remove: true}` removes it (needs the
+    re-verification; `password_not_allowed` unless the policy is
+    `'optional'`).
+  - Every password step is `password_not_allowed` where the flow does not
+    offer `password`. A write ends the user's other sessions.
 - **Errors.** Every failure is an `IdentityError` (a `KonfiqoError`) with
   `code` (the identity `error` code, such as `invalid_code`,
-  `flow_not_found` or `too_many_code_requests`, or one of the SDK's:
+  `flow_not_found`, `too_many_code_requests`, `invalid_credentials` or
+  `password_too_short`, or one of the SDK's:
   `session_expired`, `not_signed_in`, `http_error`, `invalid_response`,
   `network_error`, `timeout`, `aborted`) and `status` (`0` without a
   response).
@@ -1044,7 +1087,7 @@ import {
 } from '@konfiqo/client';
 ```
 
-- `SDK_VERSION`: the version of this package (`'0.18.1'`).
+- `SDK_VERSION`: the version of this package (`'0.19.0'`).
 - `DEFAULT_TIMEOUT_MS`: the default per-request timeout, `15000`. The same
   binding is also exported by `@konfiqo/client/commerce`.
 - `KonfiqoError`: the base class of every error a client throws.

@@ -8,8 +8,8 @@ npm install @konfiqo/react-native @konfiqo/client @konfiqo/client-react
 npx expo install expo-crypto expo-secure-store
 ```
 
-Peer dependencies: `@konfiqo/client` `0.18.1` (exact), `expo-crypto` and
-`expo-secure-store`; `@konfiqo/client-react` `0.18.1` is optional (types of
+Peer dependencies: `@konfiqo/client` `0.19.0` (exact), `expo-crypto` and
+`expo-secure-store`; `@konfiqo/client-react` `0.19.0` is optional (types of
 `nativeSessionAdapter` only). No side effects on import, no global
 polyfills.
 
@@ -56,7 +56,13 @@ export function App() {
 
 Sign in with the `identity` client (`startLogin()`, `requestCode`, `verifyCode`; see
 `@konfiqo/client`); pass `session` to `createStorefrontClient` or
-`createLoyaltyClient` to sign their calls.
+`createLoyaltyClient` to sign their calls. Where the tenant allows passwords
+(`flow.passwordPolicy`), `signInWithPassword(flow, identifier, password)`
+signs in directly, `startLogin({ intent: 'recover' })` starts "Şifremi
+unuttum", and `setPassword(flow, password)` completes a `verifyCode` that
+answered `{ state: 'password_required' }`; all of them store the tokens in
+this session (the set step must use the same session, so the same key, as
+the code check). Call `useSession().refresh()` afterwards.
 
 ## Exports
 

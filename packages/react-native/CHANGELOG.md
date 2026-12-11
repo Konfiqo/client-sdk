@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.19.0
+
+No code changes. The `identity` client of `@konfiqo/client` 0.19.0 adds
+password sign-in, `setPassword` and recovery; their tokens go to the native
+session like a code sign-in's (see the README). Peer dependencies
+`@konfiqo/client` and `@konfiqo/client-react` `0.19.0`.
+
 ## 0.18.1
 
 - `nativeSessionAdapter`: `signOut` resolves when revoking the refresh

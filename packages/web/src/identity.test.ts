@@ -52,15 +52,39 @@ function api(s: Sent): Response {
     return json({
       id: FLOW,
       expires_at: '2026-12-07T10:15:00Z',
-      methods: ['code'],
+      methods: ['code', 'password'],
+      password_policy: 'optional',
       csrf_token: 'csrf-1',
       challenge: { provider: 'turnstile', site_key: SITE_KEY },
     });
   }
   if (s.url === `/auth/self-service/login/flows/${FLOW}`) {
+    if (s.body?.method === 'password' && s.body.identifier) {
+      if (s.body.password === 'correct horse battery')
+        return json({
+          registered: false,
+          password_set: true,
+          session: { id: 's-1' },
+        });
+      return json(
+        { error: 'invalid_credentials', message: 'The credentials are wrong' },
+        400,
+      );
+    }
+    if (s.body?.method === 'password')
+      return json({
+        registered: true,
+        password_set: true,
+        session: { id: 's-1' },
+      });
+    if (s.body?.code === '654321') return json({ state: 'password_required' });
     if (s.body?.identifier) return json({ state: 'code_sent' });
     if (s.body?.code === '123456')
-      return json({ registered: true, session: { id: 's-1' } });
+      return json({
+        registered: true,
+        password_set: false,
+        session: { id: 's-1' },
+      });
     return json({ error: 'invalid_code', message: 'The code is wrong' }, 400);
   }
   return json({ error: 'not_found', message: 'nope' }, 404);
@@ -81,11 +105,83 @@ describe('createBrowserIdentity', () => {
       provider: 'turnstile',
       siteKey: SITE_KEY,
     });
-    expect(started.flow).toMatchObject({
+    expect(started.flow).toEqual({
       id: FLOW,
       expiresAt: '2026-12-07T10:15:00Z',
-      methods: ['code'],
+      methods: ['code', 'password'],
+      passwordPolicy: 'optional',
       csrfToken: 'csrf-1',
+    });
+  });
+
+  it('start: sends the recover intent; policy defaults to off', async () => {
+    const { identity, sent } = setup((s) =>
+      s.url === '/auth/self-service/login/browser'
+        ? json({
+            id: FLOW,
+            expires_at: '',
+            methods: ['code'],
+            csrf_token: 'csrf-1',
+            challenge: { provider: 'turnstile', site_key: SITE_KEY },
+          })
+        : api(s),
+    );
+    const { flow } = await identity.start({ intent: 'recover' });
+    expect(sent[0]?.body).toEqual({ client_id: 'web-1', intent: 'recover' });
+    expect(flow.passwordPolicy).toBe('off');
+  });
+
+  it('signInWithPassword: sends csrf_token and turnstile_token with credentials', async () => {
+    const { identity, sent } = setup(api);
+    const { flow } = await identity.start();
+    await expect(
+      identity.signInWithPassword(
+        flow,
+        'buyer@acme.example',
+        'correct horse battery',
+        'ts-token',
+      ),
+    ).resolves.toEqual({ registered: false, passwordSet: true });
+    expect(sent[1]).toEqual({
+      url: `/auth/self-service/login/flows/${FLOW}`,
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'content-type': 'application/json' },
+      body: {
+        method: 'password',
+        identifier: 'buyer@acme.example',
+        password: 'correct horse battery',
+        csrf_token: 'csrf-1',
+        turnstile_token: 'ts-token',
+      },
+    });
+  });
+
+  it('signInWithPassword: passes invalid_credentials through', async () => {
+    const { identity } = setup(api);
+    const { flow } = await identity.start();
+    await expect(
+      identity.signInWithPassword(flow, 'buyer@acme.example', 'wrong', 't'),
+    ).rejects.toMatchObject({ code: 'invalid_credentials', status: 400 });
+  });
+
+  it('verifyCode then setPassword: the password_required step sends csrf_token only', async () => {
+    const { identity, sent } = setup(api);
+    const { flow } = await identity.start();
+    await expect(identity.verifyCode(flow, '654321')).resolves.toEqual({
+      state: 'password_required',
+    });
+    await expect(
+      identity.setPassword(flow, 'a new long password'),
+    ).resolves.toEqual({ registered: true, passwordSet: true });
+    expect(sent[2]).toMatchObject({
+      url: `/auth/self-service/login/flows/${FLOW}`,
+      credentials: 'include',
+    });
+    expect(sent[2]?.body).toEqual({
+      method: 'password',
+      password: 'a new long password',
+      csrf_token: 'csrf-1',
     });
   });
 
@@ -114,6 +210,7 @@ describe('createBrowserIdentity', () => {
     const { flow } = await identity.start();
     await expect(identity.verifyCode(flow, '123456')).resolves.toEqual({
       registered: true,
+      passwordSet: false,
     });
     expect(sent[1]).toMatchObject({
       credentials: 'include',
@@ -186,7 +283,13 @@ describe('createBrowserIdentity', () => {
     const { identity } = setup(api);
     await expect(
       identity.requestCode(
-        { id: '..', expiresAt: '', methods: [], csrfToken: 'x' },
+        {
+          id: '..',
+          expiresAt: '',
+          methods: [],
+          passwordPolicy: 'off',
+          csrfToken: 'x',
+        },
         'a@acme.example',
         't',
       ),

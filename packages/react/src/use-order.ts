@@ -36,6 +36,8 @@ function isTransient(e: unknown): boolean {
     case 'internal_error':
     case 'service_unavailable':
     case 'too_many_failures':
+    case 'unavailable':
+    case 'identity_unavailable':
       return true;
     default:
       return false;

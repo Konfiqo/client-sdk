@@ -4,6 +4,8 @@
 
 - `useAccountOrder(number, { pollUntilFinal })`: the signed-in buyer's own
   order by number (`account.order`), with the polling of `useOrder`.
+- `useOrder` and `useAccountOrder` keep polling through `unavailable` and
+  `identity_unavailable` (503), like `service_unavailable`.
 - Peer dependency `@konfiqo/client` `0.20.0`.
 
 ## 0.19.0

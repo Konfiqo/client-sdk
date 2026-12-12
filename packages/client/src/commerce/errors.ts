@@ -207,7 +207,10 @@ export type StorefrontApiErrorCode =
   | 'return_not_allowed'
   // 404: the return is not of this order.
   | 'return_not_found'
-  | 'unavailable';
+  // 503: the account's tenant data cannot be read now.
+  | 'unavailable'
+  // 503: the identity directory cannot be asked to check a signed-in buyer.
+  | 'identity_unavailable';
 
 /**
  * Codes the SDK assigns itself:
@@ -296,6 +299,7 @@ const API_CODES: ReadonlySet<string> = new Set<StorefrontApiErrorCode>([
   'return_not_allowed',
   'return_not_found',
   'unavailable',
+  'identity_unavailable',
 ]);
 
 /**

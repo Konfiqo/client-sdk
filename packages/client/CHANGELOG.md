@@ -14,6 +14,8 @@ error codes.
     reopen by someone who is not the buyer, or when commerce could not read
     it back; `closed` never has it).
   - New error code `too_many_orders` (429).
+  - New error code `identity_unavailable` (503): the account route could
+    not ask identity to check the signed-in buyer.
   - `StorefrontError.numericCode: number | null`: the 9-digit pool code read
     from the new body `{ "error": { "code", "key" }, ...extras }`. `code`
     stays the string key. The status-level keys the API now answers

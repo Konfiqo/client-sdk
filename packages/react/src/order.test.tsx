@@ -304,6 +304,8 @@ describe('polling through coded server errors', () => {
     ['service_unavailable', 503, 140005001],
     ['internal_error', 500, 140009001],
     ['too_many_failures', 429, 140006002],
+    ['unavailable', 503, 140405001],
+    ['identity_unavailable', 503, 140405002],
   ] as const)('keeps polling through a coded %s', async (key, status, num) => {
     const client = mockClient();
     client.account.order

@@ -370,6 +370,11 @@ function MessagePreferences() {
   read while signed out (`status` `signedOut`), and the consents are cleared
   when the customer changes or signs out. `update(patch)` calls
   `setConsents` and shows the state it answers.
+- After a sign-in or sign-out, call `client.refresh()` first (it links the
+  device to the customer, or unlinks it), then the hook's `refresh()`;
+  `useInbox()` re-reads by itself on a session change under a
+  `SessionProvider`, but personal items only appear once the device is
+  linked, so call its `refresh()` after `client.refresh()` resolves.
 - `useNotificationsClient()` returns the provider's client. All four hooks
   throw outside a `NotificationsProvider`.
 

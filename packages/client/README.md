@@ -1127,7 +1127,12 @@ if ((await deviceStore.get()) === null) {
     appVersion: '1.4.0',
   });
 } else {
-  await notifications.refresh({ expoPushToken, appVersion: '1.4.0' });
+  // platform lets the client register again if the device was removed.
+  await notifications.refresh({
+    expoPushToken,
+    appVersion: '1.4.0',
+    platform: 'ios',
+  });
 }
 
 const topics = await notifications.topics(); // [{ key, label, subscribed }]
@@ -1156,15 +1161,20 @@ await notifications.setConsents({ email: true, textVersion: 'v3' });
   with `deviceStore.set`; the secret is in that one answer only, so keep it
   where the app keeps credentials. Every later call sends it as
   `x-device-secret`. Register once per install; afterwards call
-  `refresh({ expoPushToken?, appVersion? })` when the token or version
-  changes and after every sign-in and sign-out (it links the device to the
-  signed-in customer, or unlinks it for a guest). Topics stay.
+  `refresh({ expoPushToken?, appVersion?, platform? })` at every start, when
+  the token or version changes, and after every sign-in and sign-out (it
+  links the device to the signed-in customer, or unlinks it for a guest).
+  `platform` is not sent; it only lets the client register again (below).
+  Topics stay.
 - **An unknown device.** A device call answered `device_unknown` (404,
   `220102003`, `NOTIFICATIONS_DEVICE_UNKNOWN`; for example a device removed
   after 60 days unseen) clears the stored secret, registers again once with
-  the last registration input this client knows (from `register`, updated by
-  `refresh`), and retries the call once. A client that has not registered in
-  this run knows no input: the error is surfaced, and the app registers.
+  the last registration input this client knows, and retries the call once.
+  The input comes from `register`, or from a `refresh` with
+  `expoPushToken`, `appVersion` and `platform` (so pass all three at start),
+  and later refreshes update it. Without known input, or when that
+  registration fails, the `device_unknown` is surfaced (the hooks show
+  `unregistered`), and the app registers.
 - **The inbox** answers at most `NOTIFICATIONS_INBOX_PAGE_SIZE` (50) items
   per page; a shorter page is the last. The next page is
   `inbox({ before: <last item's at> })`. Items are `{ id, kind ('topic' or

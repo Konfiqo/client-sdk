@@ -58,6 +58,12 @@ export interface NotificationsRegisterInput {
 export interface NotificationsRefreshInput {
   expoPushToken?: string;
   appVersion?: string;
+  /**
+   * Not sent. With `expoPushToken` and `appVersion`, it lets a client that
+   * has not registered in this run register again after `device_unknown`
+   * (for example a device removed while the app was closed).
+   */
+  platform?: NotificationsPlatform;
 }
 
 /** What {@link NotificationsClient.register} resolves. */
@@ -178,8 +184,9 @@ export interface NotificationsClient {
   ): Promise<NotificationsRegistration>;
   /**
    * Updates the push token or app version, and links the device to the
-   * signed-in customer (or unlinks it as a guest). Call it after sign-in
-   * and sign-out too. Topics stay.
+   * signed-in customer (or unlinks it as a guest). Call it at start with
+   * `{ expoPushToken, appVersion, platform }` (so a removed device can be
+   * registered again), and after sign-in and sign-out. Topics stay.
    */
   refresh(
     input?: NotificationsRefreshInput,
@@ -243,8 +250,9 @@ function isDeviceUnknown(e: unknown): boolean {
  *
  * A device call answered `device_unknown` clears the stored secret,
  * registers again once with the last registration input this client knows
- * (from `register`, updated by `refresh`), and retries the call once.
- * Without such input the error is surfaced.
+ * (from `register`, or a `refresh` with token, version and `platform`,
+ * updated by later refreshes), and retries the call once. Without such
+ * input, or when that registration fails, the `device_unknown` is surfaced.
  *
  * @throws TypeError when `clientId` is not a UUID, without a
  * `deviceStore`, or when `timeoutMs` is not a positive number.
@@ -342,9 +350,16 @@ export function createNotificationsClient(
     recovering ??= (async () => {
       const current = await deviceStore.get();
       if (current !== null && current !== stale) return true;
-      await deviceStore.clear();
+      // Nothing to clear without a secret (and a first register may be
+      // storing one right now).
+      if (stale !== null) await deviceStore.clear();
       if (!known) return false;
-      await registerNow(known);
+      try {
+        await registerNow(known);
+      } catch {
+        // The caller surfaces its own device_unknown.
+        return false;
+      }
       return true;
     })().finally(() => {
       recovering = null;
@@ -416,13 +431,25 @@ export function createNotificationsClient(
     },
 
     async refresh(input, opts) {
-      const body: NotificationsRefreshInput = {};
+      const body: { expoPushToken?: string; appVersion?: string } = {};
       if (input?.expoPushToken !== undefined) {
         body.expoPushToken = input.expoPushToken;
       }
       if (input?.appVersion !== undefined) body.appVersion = input.appVersion;
       // What the app has now is what a re-registration should send.
-      if (known) known = { ...known, ...body };
+      if (known) {
+        known = { ...known, ...body };
+      } else if (
+        nonEmpty(body.expoPushToken) &&
+        nonEmpty(body.appVersion) &&
+        (input?.platform === 'ios' || input?.platform === 'android')
+      ) {
+        known = {
+          expoPushToken: body.expoPushToken,
+          appVersion: body.appVersion,
+          platform: input.platform,
+        };
+      }
       await deviceCall<void>(
         'PUT',
         () => '/v1/notifications/devices/me',

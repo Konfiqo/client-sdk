@@ -310,6 +310,76 @@ describe('device_unknown recovery', () => {
     expect(registers).toBe(2);
   });
 
+  it('a fresh client re-registers from a refresh that names the platform', async () => {
+    let n = 0;
+    const { notifications, calls, deviceStore } = setup(
+      (c) => {
+        if (c.method === 'POST') return registered(SECRET_2, 'd-2');
+        return n++ === 0
+          ? err(NOTIFICATIONS_DEVICE_UNKNOWN, 'device_unknown', 404)
+          : empty();
+      },
+      { secret: SECRET },
+    );
+    await notifications.refresh(INPUT);
+    expect(calls.map((c) => `${c.method} ${c.url.slice(BASE.length)}`)).toEqual(
+      [
+        'PUT /v1/notifications/devices/me',
+        'POST /v1/notifications/devices',
+        'PUT /v1/notifications/devices/me',
+      ],
+    );
+    // platform is never sent to devices/me.
+    expect(JSON.parse(calls[0]!.body!)).toEqual({
+      expoPushToken: INPUT.expoPushToken,
+      appVersion: INPUT.appVersion,
+    });
+    expect(JSON.parse(calls[1]!.body!)).toEqual(INPUT);
+    expect(calls[2]!.headers['x-device-secret']).toBe(SECRET_2);
+    expect(deviceStore.value()).toBe(SECRET_2);
+  });
+
+  it('a refresh without platform does not seed a re-registration', async () => {
+    const { notifications, calls } = setup(
+      () => err(NOTIFICATIONS_DEVICE_UNKNOWN, 'device_unknown', 404),
+      { secret: SECRET },
+    );
+    await expect(
+      notifications.refresh({ expoPushToken: 'x', appVersion: '1' }),
+    ).rejects.toMatchObject({ key: 'device_unknown' });
+    expect(calls).toHaveLength(1);
+  });
+
+  it('with no stored secret, device_unknown does not clear the store', async () => {
+    const { notifications, deviceStore } = setup(() =>
+      err(NOTIFICATIONS_DEVICE_UNKNOWN, 'device_unknown', 404),
+    );
+    await expect(notifications.topics()).rejects.toMatchObject({
+      key: 'device_unknown',
+    });
+    expect(deviceStore.clear).not.toHaveBeenCalled();
+  });
+
+  it('a failed re-registration rethrows the original device_unknown', async () => {
+    let registers = 0;
+    const { notifications } = setup((c) => {
+      if (c.method === 'POST' && c.url.endsWith('/devices')) {
+        return registers++ === 0
+          ? registered()
+          : new Response('<html>bad gateway</html>', { status: 502 });
+      }
+      return err(NOTIFICATIONS_DEVICE_UNKNOWN, 'device_unknown', 404);
+    });
+    await notifications.register(INPUT);
+    await expect(notifications.inbox()).rejects.toMatchObject({
+      name: 'NotificationsError',
+      key: 'device_unknown',
+      code: NOTIFICATIONS_DEVICE_UNKNOWN,
+      status: 404,
+    });
+    expect(registers).toBe(2);
+  });
+
   it('another 404 is not treated as device_unknown', async () => {
     const { notifications, calls, deviceStore } = setup(
       () => err(220103001, 'inbox_item_not_found', 404),

@@ -15,7 +15,10 @@ session?, clientId, deviceStore, baseUrl?, fetch?, timeoutMs? })` with
     sends it as `x-device-secret`.
   - A `device_unknown` answer (404, `220102003`) clears the stored secret,
     registers again once with the last known registration input and retries
-    the call once; without known input the error is surfaced.
+    the call once; without known input, or when that registration fails,
+    the `device_unknown` is surfaced. `refresh` takes an optional `platform`
+    (not sent) so a client that has not registered in this run can register
+    again.
   - `consents()` and `setConsents()` reject `not_signed_in` for a guest
     without a request.
   - Errors are `NotificationsError` (`isNotificationsError`), coded like

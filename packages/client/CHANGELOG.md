@@ -21,7 +21,9 @@ error codes.
     `internal_error`, `too_many_failures`) are error codes. Without a
     server number (a throttler 429, a legacy `{ "error": "<key>" }` body)
     `numericCode` is the SDK's own code for that `code` (for example
-    `rate_limited` 210106001, `unknown_error` 210105004), else null.
+    `rate_limited` 210106001, `unknown_error` 210105004); a legacy body whose
+    key is also an SDK key (for example `not_signed_in`) gets that SDK code,
+    any other key gets null.
 - `IdentityError.numericCode: number | null`, from identity's
   `error.code`, or `error_code` on the OAuth routes; `code` stays the string.
 - SDK-own errors (`network_error`, `timeout`, `aborted`, `invalid_response`,

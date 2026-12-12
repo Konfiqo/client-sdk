@@ -33,6 +33,9 @@ function isTransient(e: unknown): boolean {
     case 'rate_limited':
     case 'order_unavailable':
     case 'http_error':
+    case 'internal_error':
+    case 'service_unavailable':
+    case 'too_many_failures':
       return true;
     default:
       return false;
@@ -44,7 +47,7 @@ export interface UseOrderOptions {
   /**
    * Keep reading until the order is settled ({@link isOrderSettled}),
    * backing off 2 s → 4 s → 8 s → 15 s (then every 15 s). Transient
-   * errors (network, timeout, throttling, `order_unavailable`) keep
+   * errors (network, timeout, throttling, `order_unavailable`, 5xx answers) keep
    * polling; others stop it.
    */
   pollUntilFinal?: boolean;

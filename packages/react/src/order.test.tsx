@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Order } from '@konfiqo/client/commerce';
+import { StorefrontError, type Order } from '@konfiqo/client/commerce';
 import { isOrderSettled, orderPollDelay, useOrder } from './use-order';
 import { useAccountOrder } from './use-account-order';
 import { apiError, mockClient, wrapper } from './test-utils';
@@ -296,5 +296,32 @@ describe('useAccountOrder', () => {
     expect(result.current.isLoading).toBe(false);
     expect(result.current.order).toBeNull();
     expect(client.account.order).not.toHaveBeenCalled();
+  });
+});
+
+describe('polling through coded server errors', () => {
+  it.each([
+    ['service_unavailable', 503, 140005001],
+    ['internal_error', 500, 140009001],
+    ['too_many_failures', 429, 140006002],
+  ] as const)('keeps polling through a coded %s', async (key, status, num) => {
+    const client = mockClient();
+    client.account.order
+      .mockRejectedValueOnce(
+        new StorefrontError(key, status, key, undefined, { numericCode: num }),
+      )
+      .mockResolvedValueOnce(
+        order({ status: 'paid', paymentStatus: 'succeeded' }),
+      );
+    const { result } = renderHook(
+      () => useAccountOrder('N1', { pollUntilFinal: true }),
+      { wrapper: wrapper(client) },
+    );
+    await flush();
+    expect(result.current.error).toMatchObject({ code: key, numericCode: num });
+    expect(result.current.isPolling).toBe(true);
+    await advance(2000);
+    expect(client.account.order).toHaveBeenCalledTimes(2);
+    expect(result.current.order?.status).toBe('paid');
   });
 });

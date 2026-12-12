@@ -338,7 +338,8 @@ const { order, error, isLoading, isPolling, refetch } = useOrder(id, token, {
   `cancelled`, `refunded`, …), or a pending order whose payment `failed` /
   `expired` (the buyer checks out again). Transient errors
   (`network_error`, `timeout`, `rate_limited` (honouring `retryAfter`),
-  `order_unavailable`, `http_error`) keep polling and keep the last
+  `order_unavailable`, `http_error`, `internal_error`,
+  `service_unavailable`, `too_many_failures`) keep polling and keep the last
   `order`; other errors (`order_not_found`) stop it. Unmounting stops
   polling and aborts the read.
 - The token is the buyer's only key to the order: the hook never logs it.

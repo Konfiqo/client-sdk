@@ -17,10 +17,11 @@ error codes.
   - `StorefrontError.numericCode: number | null`: the 9-digit pool code read
     from the new body `{ "error": { "code", "key" }, ...extras }`. `code`
     stays the string key. The status-level keys the API now answers
-    (`forbidden`, `not_found`, `service_unavailable`, `internal_error`,
-    `too_many_failures`) arrive as `http_error` with the server's
-    `numericCode`; `unauthorized` stays `unauthorized`. A legacy
-    `{ "error": "<key>" }` body still parses, with `numericCode` null.
+    (`unauthorized`, `forbidden`, `not_found`, `service_unavailable`,
+    `internal_error`, `too_many_failures`) are error codes. Without a
+    server number (a throttler 429, a legacy `{ "error": "<key>" }` body)
+    `numericCode` is the SDK's own code for that `code` (for example
+    `rate_limited` 210106001, `unknown_error` 210105004), else null.
 - `IdentityError.numericCode: number | null`, from identity's
   `error.code`, or `error_code` on the OAuth routes; `code` stays the string.
 - SDK-own errors (`network_error`, `timeout`, `aborted`, `invalid_response`,
@@ -28,6 +29,9 @@ error codes.
   `not_signed_in`, `session_expired`, a locally refused `invalid_request`,
   `checkout_incomplete`) carry codes `21 01 TT NNN`, declared in
   `SDK_ERROR_CODES` (exported from the root).
+- `LoyaltyError.code` is now the SDK's `21` code for SDK-side failures
+  (`network_error`, `timeout`, `aborted`, `invalid_response`,
+  `not_signed_in`, `http_error`), where it was `0`.
 - Requires the commerce and identity versions that answer the coded bodies
   (older ones still work, with `numericCode` null).
 

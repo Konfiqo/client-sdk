@@ -102,7 +102,7 @@ describe('numeric error codes', () => {
       ).client.orders.get('o', 't'),
     );
     expect([generic.code, generic.numericCode]).toEqual([
-      'http_error',
+      'internal_error',
       140009001,
     ]);
 
@@ -126,6 +126,60 @@ describe('numeric error codes', () => {
     expect(unknown.is('unknown_error') && unknown.details.error).toBe(
       'brand_new',
     );
+  });
+
+  it.each([
+    ['forbidden', 403, 140002002],
+    ['not_found', 404, 140003001],
+    ['service_unavailable', 503, 140005001],
+    ['too_many_failures', 429, 140006002],
+  ])('keeps the generic key %s as the code', async (key, status, num) => {
+    const e = await rejection(
+      setup(() =>
+        json(status, { error: { code: num, key } }),
+      ).client.orders.get('o', 't'),
+    );
+    expect([e.code, e.numericCode]).toEqual([key, num]);
+  });
+
+  it('falls back to the SDK code when the body has no number', async () => {
+    const throttled = await rejection(
+      setup(() => json(429, { message: 'slow down' })).client.orders.get(
+        'o',
+        't',
+      ),
+    );
+    expect([throttled.code, throttled.numericCode]).toEqual([
+      'rate_limited',
+      210106001,
+    ]);
+
+    const unknown = await rejection(
+      setup(() => json(400, { error: 'brand_new' })).client.orders.get(
+        'o',
+        't',
+      ),
+    );
+    expect([unknown.code, unknown.numericCode]).toEqual([
+      'unknown_error',
+      210105004,
+    ]);
+
+    const bare401 = await rejection(
+      setup(() => json(401, {})).client.orders.get('o', 't'),
+    );
+    expect([bare401.code, bare401.numericCode]).toEqual([
+      'unauthorized',
+      210102001,
+    ]);
+
+    const legacy = await rejection(
+      setup(() => json(404, { error: 'order_not_found' })).client.orders.get(
+        'o',
+        't',
+      ),
+    );
+    expect(legacy.numericCode).toBeNull();
   });
 
   it('gives SDK-own errors their 21 codes', async () => {

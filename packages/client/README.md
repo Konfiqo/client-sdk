@@ -494,7 +494,10 @@ itself (`network_error` 210105001, `timeout` 210107001, `aborted`
 `unknown_error` 210105004, `rate_limited` 210106001, `unauthorized`
 210102001, local `invalid_request` 210101001 and `checkout_incomplete`
 210101002; the table is `SDK_ERROR_CODES`). It is `null` against an older
-API that sends only the string key. Show messages by `numericCode`:
+API that sends only a string key for a key only a server can answer. Show
+messages by `numericCode`. The API's status-level keys (`unauthorized`,
+`forbidden`, `not_found`, `service_unavailable`, `internal_error`,
+`too_many_failures`) are `code`s too:
 
 ```ts
 import { isStorefrontError } from '@konfiqo/client/commerce';
@@ -1074,7 +1077,7 @@ while (page.nextCursor) {
   needs the Web Crypto API.
 - **Errors.** A failed call rejects with a `LoyaltyError` (a `KonfiqoError`;
   test with `isLoyaltyError`, which also recognises one from another copy of
-  the SDK) with `key`, `code` (the 9-digit wire code, `0` for SDK failures)
+  the SDK) with `key`, `code` (the 9-digit pool code: the service's, or the SDK's `21…` code for SDK failures, e.g. `network_error` 210105001)
   and `status` (`0` without a response). Switch on `code` or `key`, never on
   `message`. The SDK's own keys: `network_error`, `timeout`, `aborted`,
   `invalid_response`, `not_signed_in`, `http_error`. A 401 is retried once

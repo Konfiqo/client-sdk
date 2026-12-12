@@ -190,6 +190,13 @@ export type StorefrontApiErrorCode =
   | 'too_many_open_orders'
   // 429: the buyer has too many orders in a short time (mobile checkouts).
   | 'too_many_orders'
+  // The API's status-level answers, when a route has no key of its own.
+  | 'unauthorized'
+  | 'forbidden'
+  | 'not_found'
+  | 'service_unavailable'
+  | 'internal_error'
+  | 'too_many_failures'
   | 'not_signed_in'
   | 'profile_required'
   | 'invalid_recovery_token'
@@ -275,6 +282,12 @@ const API_CODES: ReadonlySet<string> = new Set<StorefrontApiErrorCode>([
   'challenge_unavailable',
   'too_many_open_orders',
   'too_many_orders',
+  'unauthorized',
+  'forbidden',
+  'not_found',
+  'service_unavailable',
+  'internal_error',
+  'too_many_failures',
   'not_signed_in',
   'profile_required',
   'invalid_recovery_token',
@@ -307,9 +320,8 @@ export class StorefrontError<
   readonly code: C;
   /**
    * The 9-digit pool code: the server's (`error.code`), or the SDK's `21`
-   * code for the errors it raises itself. Null when the server sent none
-   * (an older API) or sent a key this SDK maps to `http_error`. Show
-   * messages by this number.
+   * code for the errors it raises itself. Null only when an older API sent
+   * a key with no number. Show messages by this number.
    */
   readonly numericCode: number | null;
   /** HTTP status; `0` when no response arrived (`network_error`, `timeout`). */
@@ -323,8 +335,8 @@ export class StorefrontError<
    * @param message - a human-readable description (not for display logic)
    * @param details - the code's extras
    * @param options - `cause`: the underlying error, if any;
-   *   `numericCode`: the pool code (defaults to the SDK's own code for
-   *   `code`, or null)
+   *   `numericCode`: the server's pool code (when absent or null: the SDK's
+   *   own code for `code`, or null)
    */
   constructor(
     code: C,
@@ -336,10 +348,10 @@ export class StorefrontError<
     super(message, options);
     this.name = 'StorefrontError';
     this.code = code;
-    this.numericCode =
-      options?.numericCode !== undefined
-        ? options.numericCode
-        : sdkErrorCode(code);
+    // The server's number when it sent one, else the SDK's own code for
+    // `code` (null for a key only a server can answer). The one place this
+    // default lives.
+    this.numericCode = options?.numericCode ?? sdkErrorCode(code);
     this.status = status;
     this.details = details;
     Object.defineProperty(this, ERROR_BRAND, { value: true });
@@ -426,17 +438,6 @@ export function errorFromResponse(
       return new StorefrontError('unauthorized', status, message, undefined);
     return new StorefrontError('http_error', status, message, undefined);
   }
-  if (GENERIC_KEYS.has(error)) {
-    // The API's status-level answers (`unauthorized`, `not_found`, …): the
-    // SDK's own `unauthorized` / `http_error`, keeping the server's number.
-    return new StorefrontError(
-      error === 'unauthorized' ? 'unauthorized' : 'http_error',
-      status,
-      message,
-      undefined,
-      { numericCode },
-    );
-  }
   if (!API_CODES.has(error)) {
     return new StorefrontError(
       'unknown_error',
@@ -447,46 +448,26 @@ export function errorFromResponse(
     );
   }
   const code = error as StorefrontApiErrorCode;
-  return apiError(code, status, message, b, numericCode);
+  return new StorefrontError(
+    code,
+    status,
+    message,
+    apiDetails(code, b) as undefined,
+    { numericCode },
+  ) as AnyStorefrontError;
 }
-
-/** Keys the API answers by status when a route has no key of its own. */
-const GENERIC_KEYS: ReadonlySet<string> = new Set([
-  'unauthorized',
-  'forbidden',
-  'not_found',
-  'service_unavailable',
-  'internal_error',
-  'too_many_failures',
-]);
 
 const arr = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
 const n = (v: unknown): number => (typeof v === 'number' ? v : 0);
 
-function apiError(
+/** The extras of an API error code, read from the response body. */
+function apiDetails(
   code: StorefrontApiErrorCode,
-  status: number,
-  message: string,
   b: Record<string, unknown>,
-  numericCode: number | null,
-): AnyStorefrontError {
-  const make = ((
-    c: StorefrontApiErrorCode,
-    st: number,
-    m: string,
-    d: unknown,
-  ) =>
-    new StorefrontError(c, st, m, d as undefined, {
-      numericCode,
-    })) as (
-    c: StorefrontApiErrorCode,
-    st: number,
-    m: string,
-    d: unknown,
-  ) => AnyStorefrontError;
+): unknown {
   switch (code) {
     case 'cart_changed':
-      return make(code, status, message, {
+      return {
         lines: arr<Record<string, unknown>>(b.lines).map(normalizeCartLine),
         subtotalMinor: n(b.subtotalMinor),
         discountMinor: n(b.discountMinor),
@@ -506,55 +487,49 @@ function apiError(
             : n(b.totalMinor),
         giftCards: normalizeGiftCard(b, n(b.totalMinor)).giftCards,
         giftCardReason: normalizeGiftCardReason(b.giftCardReason),
-      });
+      };
     case 'coupon_invalid':
-      return make(code, status, message, {
+      return {
         reason: b.reason === 'used_up' ? 'used_up' : 'unknown',
-      });
+      };
     case 'gift_card_invalid':
-      return make(code, status, message, {
+      return {
         reason: normalizeGiftCardReason(b.reason) ?? 'unknown',
-      });
+      };
     case 'invalid_personalization':
-      return make(
-        code,
-        status,
-        message,
-        Array.isArray(b.lineIds) ? { lineIds: arr<string>(b.lineIds) } : {},
-      );
+      return Array.isArray(b.lineIds)
+        ? { lineIds: arr<string>(b.lineIds) }
+        : {};
     case 'out_of_stock':
-      return make(code, status, message, {
+      return {
         variantIds: arr<string>(b.variantIds),
-      });
+      };
     case 'cart_incomplete':
     case 'checkout_incomplete':
-      return make(code, status, message, {
+      return {
         missing: arr<CheckoutMissing>(b.missing),
-      });
+      };
     case 'invalid_buyer_details':
-      return make(code, status, message, {
+      return {
         field: String(b.field ?? '') as BuyerDetailField,
-      });
+      };
     case 'insufficient_stock':
-      return make(code, status, message, {
+      return {
         available: n(b.available),
-      });
+      };
     case 'invalid_request':
-      return make(code, status, message, {
+      return {
         issues: arr<ValidationIssue>(b.issues),
-      });
+      };
     case 'cart_read_only':
-      return make(code, status, message, {
+      return {
         status: b.status === 'ordered' ? 'ordered' : 'expired',
-      });
+      };
     case 'return_not_allowed':
-      return make(
-        code,
-        status,
-        message,
-        typeof b.reason === 'string' ? { reason: b.reason as ReturnBlock } : {},
-      );
+      return typeof b.reason === 'string'
+        ? { reason: b.reason as ReturnBlock }
+        : {};
     default:
-      return make(code, status, message, undefined);
+      return undefined;
   }
 }

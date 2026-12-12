@@ -51,3 +51,17 @@ export type {
   UseLoyaltyMovementsOptions,
   UseLoyaltyMovementsResult,
 } from './loyalty';
+export {
+  NotificationsProvider,
+  useNotificationsClient,
+  useInbox,
+  useTopics,
+  useMessageConsents,
+} from './notifications';
+export type {
+  NotificationsDeviceStatus,
+  NotificationsProviderProps,
+  UseInboxResult,
+  UseTopicsResult,
+  UseMessageConsentsResult,
+} from './notifications';

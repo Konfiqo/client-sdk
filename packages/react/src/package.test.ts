@@ -39,6 +39,11 @@ describe('exports', () => {
       'useLoyaltyClient',
       'useLoyalty',
       'useLoyaltyMovements',
+      'NotificationsProvider',
+      'useNotificationsClient',
+      'useInbox',
+      'useTopics',
+      'useMessageConsents',
       // Building blocks for @konfiqo/web/react's components.
       'useResource',
       'useCheckoutAttempts',

@@ -6,7 +6,8 @@
     "paths": {
       "@konfiqo/client": ["../client/src/index.ts"],
       "@konfiqo/client/commerce": ["../client/src/commerce/index.ts"],
-      "@konfiqo/client/loyalty": ["../client/src/loyalty/index.ts"]
+      "@konfiqo/client/loyalty": ["../client/src/loyalty/index.ts"],
+      "@konfiqo/client/notifications": ["../client/src/notifications/index.ts"]
     }
   },
   "include": ["src", "tsup.config.ts", "vitest.config.ts"]

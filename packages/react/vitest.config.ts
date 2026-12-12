@@ -20,6 +20,10 @@ export default defineConfig({
         find: /^@konfiqo\/client\/loyalty$/,
         replacement: source('client/src/loyalty/index.ts'),
       },
+      {
+        find: /^@konfiqo\/client\/notifications$/,
+        replacement: source('client/src/notifications/index.ts'),
+      },
     ],
   },
   test: {

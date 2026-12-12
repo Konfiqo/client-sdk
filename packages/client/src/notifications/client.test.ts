@@ -439,6 +439,7 @@ describe('routes', () => {
         {
           id: 'i-1',
           kind: 'topic',
+          topic: 'news',
           title: 't',
           body: 'b',
           link: null,
@@ -456,6 +457,60 @@ describe('routes', () => {
     expect(calls[0]!.url).toBe(
       `${BASE}/v1/notifications/inbox?before=2026-12-02T00%3A00%3A00%2B03%3A00`,
     );
+  });
+
+  it('inbox items carry topic: a key, null, or null when missing', async () => {
+    const base = {
+      kind: 'topic',
+      title: 't',
+      body: 'b',
+      link: null,
+      at: '2026-12-01T10:00:00Z',
+      read: false,
+    };
+    const { notifications } = setup(
+      () =>
+        json({
+          items: [
+            { ...base, id: 'a', topic: 'news' },
+            { ...base, id: 'b', kind: 'personal', topic: null },
+            { ...base, id: 'c' },
+          ],
+        }),
+      { secret: SECRET },
+    );
+    const page = await notifications.inbox();
+    expect(page.items.map((i) => [i.id, i.topic])).toEqual([
+      ['a', 'news'],
+      ['b', null],
+      ['c', null],
+    ]);
+  });
+
+  it('an inbox item whose topic is not a string or null is invalid_response', async () => {
+    const { notifications } = setup(
+      () =>
+        json({
+          items: [
+            {
+              id: 'a',
+              kind: 'topic',
+              topic: 7,
+              title: 't',
+              body: 'b',
+              link: null,
+              at: '2026-12-01T10:00:00Z',
+              read: false,
+            },
+          ],
+        }),
+      { secret: SECRET },
+    );
+    await expect(notifications.inbox()).rejects.toMatchObject({
+      name: 'NotificationsError',
+      key: 'invalid_response',
+      code: 210105002,
+    });
   });
 
   it('inbox without before sends no query', async () => {

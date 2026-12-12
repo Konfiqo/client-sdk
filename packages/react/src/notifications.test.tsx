@@ -23,6 +23,7 @@ import { deferred } from './test-utils';
 const item = (n: number, read = false): NotificationsInboxItem => ({
   id: `i-${n}`,
   kind: 'topic',
+  topic: 'news',
   title: `t${n}`,
   body: 'b',
   link: null,

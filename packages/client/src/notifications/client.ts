@@ -89,6 +89,11 @@ export type NotificationsInboxItemKind = 'topic' | 'personal' | (string & {});
 export interface NotificationsInboxItem {
   id: string;
   kind: NotificationsInboxItemKind;
+  /**
+   * The topic key of a topic item; `null` for a personal item (and for an
+   * item from a service that does not send it).
+   */
+  topic: string | null;
   title: string;
   body: string;
   link: string | null;
@@ -481,18 +486,49 @@ export function createNotificationsClient(
       );
     },
 
-    inbox(params, opts) {
+    async inbox(params, opts) {
       const before = params?.before;
       const qs =
         before !== undefined
           ? `?${new URLSearchParams({ before }).toString()}`
           : '';
-      return deviceCall<NotificationsInboxPage>(
+      const page = await deviceCall<{ items?: unknown }>(
         'GET',
         () => `/v1/notifications/inbox${qs}`,
         undefined,
         opts,
       );
+      if (!Array.isArray(page?.items)) {
+        throw new NotificationsError(
+          'invalid_response',
+          200,
+          0,
+          'The inbox answer has no items',
+        );
+      }
+      return {
+        items: page.items.map((raw) => {
+          const item = raw as Record<string, unknown> | null;
+          const topic = item?.topic ?? null;
+          if (typeof item !== 'object' || item === null) {
+            throw new NotificationsError(
+              'invalid_response',
+              200,
+              0,
+              'An inbox item is not an object',
+            );
+          }
+          if (topic !== null && typeof topic !== 'string') {
+            throw new NotificationsError(
+              'invalid_response',
+              200,
+              0,
+              'An inbox item topic is not a string or null',
+            );
+          }
+          return { ...item, topic } as unknown as NotificationsInboxItem;
+        }),
+      };
     },
 
     async markRead(id, opts) {

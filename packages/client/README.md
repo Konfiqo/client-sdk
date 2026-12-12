@@ -1177,10 +1177,14 @@ await notifications.setConsents({ email: true, textVersion: 'v3' });
   `unregistered`), and the app registers.
 - **The inbox** answers at most `NOTIFICATIONS_INBOX_PAGE_SIZE` (50) items
   per page; a shorter page is the last. The next page is
-  `inbox({ before: <last item's at> })`. Items are `{ id, kind ('topic' or
-'personal'), title, body, link (or null), at, read }`; a guest sees the
-  items of their subscribed topics of the last 30 days, a signed-in customer
-  also their own items (once the device is linked).
+  `inbox({ before: <last item's at> })`. An item
+  (`NotificationsInboxItem`) has `id`, `kind` (`topic` or `personal`),
+  `topic` (the topic key of a topic item, `null` for a personal one, and
+  `null` when an older service leaves it out), `title`, `body`, `link` (or
+  `null`), `at` and `read`. A `topic` that is neither a string nor `null`
+  rejects `invalid_response`. A guest sees the items of their subscribed
+  topics of the last 30 days, a signed-in customer also their own items
+  (once the device is linked).
 - **Consent.** `setConsents({ email?, sms?, whatsapp?, push?, textVersion })`
   grants (`true`) or withdraws (`false`) per channel; omitted channels stay.
   `textVersion` names the consent text the customer was shown (required).

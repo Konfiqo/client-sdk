@@ -21,6 +21,8 @@ session?, clientId, deviceStore, baseUrl?, fetch?, timeoutMs? })` with
     again.
   - `consents()` and `setConsents()` reject `not_signed_in` for a guest
     without a request.
+  - Inbox items carry `topic`: the topic key of a topic item, `null` for a
+    personal item (also `null` when the service does not send it).
   - Errors are `NotificationsError` (`isNotificationsError`), coded like
     `LoyaltyError`.
 

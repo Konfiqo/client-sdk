@@ -56,6 +56,16 @@ describe('order return errors', () => {
     expect(e.details).toBeUndefined();
   });
 
+  it('parses a coded identity_unavailable (503) as a known code', () => {
+    const e = errorFromResponse(
+      503,
+      { error: { code: 140405002, key: 'identity_unavailable' } },
+      headers,
+    );
+    expect(e.code).toBe('identity_unavailable');
+    expect(e.numericCode).toBe(140405002);
+  });
+
   it('parses return_not_found (404) without details', () => {
     const e = errorFromResponse(404, { error: 'return_not_found' }, headers);
     expect(e.code).toBe('return_not_found');

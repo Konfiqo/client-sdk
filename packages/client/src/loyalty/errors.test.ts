@@ -52,3 +52,23 @@ describe('LoyaltyError', () => {
     ).toBe(false);
   });
 });
+
+describe('LoyaltyError SDK-side codes', () => {
+  it.each([
+    ['network_error', 210105001],
+    ['timeout', 210107001],
+    ['aborted', 210101003],
+    ['invalid_response', 210105002],
+    ['not_signed_in', 210102002],
+    ['http_error', 210105003],
+  ])('%s takes its 21 code when none is given', (key, code) => {
+    expect(new LoyaltyError(key, 0, 0, 'm').code).toBe(code);
+  });
+
+  it('keeps a service code, and 0 for a key the SDK has no code for', () => {
+    expect(new LoyaltyError('not_found', 404, 120103001, 'm').code).toBe(
+      120103001,
+    );
+    expect(new LoyaltyError('mystery', 0, 0, 'm').code).toBe(0);
+  });
+});

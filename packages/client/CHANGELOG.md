@@ -1,5 +1,44 @@
 # Changelog
 
+## 0.20.0
+
+Order detail through the account, the checkout `returnUrl`, and numeric
+error codes.
+
+- `@konfiqo/client/commerce`:
+  - `account.order(number)`: `GET /v1/account/orders/:number`, the
+    signed-in buyer's own order, normalized like `orders.get`; rejects
+    `not_signed_in` or `order_not_found`.
+  - `RedirectCheckoutResult` and `EmbeddedCheckoutResult` gain optional
+    `returnUrl`: the URL the payment provider returns to (absent on a
+    reopen by someone who is not the buyer, or when commerce could not read
+    it back; `closed` never has it).
+  - New error code `too_many_orders` (429).
+  - New error code `identity_unavailable` (503): the account route could
+    not ask identity to check the signed-in buyer.
+  - `StorefrontError.numericCode: number | null`: the 9-digit pool code read
+    from the new body `{ "error": { "code", "key" }, ...extras }`. `code`
+    stays the string key. The status-level keys the API now answers
+    (`unauthorized`, `forbidden`, `not_found`, `service_unavailable`,
+    `internal_error`, `too_many_failures`) are error codes. Without a
+    server number (a throttler 429, a legacy `{ "error": "<key>" }` body)
+    `numericCode` is the SDK's own code for that `code` (for example
+    `rate_limited` 210106001, `unknown_error` 210105004); a legacy body whose
+    key is also an SDK key (for example `not_signed_in`) gets that SDK code,
+    any other key gets null.
+- `IdentityError.numericCode: number | null`, from identity's
+  `error.code`, or `error_code` on the OAuth routes; `code` stays the string.
+- SDK-own errors (`network_error`, `timeout`, `aborted`, `invalid_response`,
+  `http_error`, `unknown_error`, `rate_limited`, `unauthorized`,
+  `not_signed_in`, `session_expired`, a locally refused `invalid_request`,
+  `checkout_incomplete`) carry codes `21 01 TT NNN`, declared in
+  `SDK_ERROR_CODES` (exported from the root).
+- `LoyaltyError.code` is now the SDK's `21` code for SDK-side failures
+  (`network_error`, `timeout`, `aborted`, `invalid_response`,
+  `not_signed_in`, `http_error`), where it was `0`.
+- Requires the commerce and identity versions that answer the coded bodies
+  (older ones still work, with `numericCode` null).
+
 ## 0.19.0
 
 Password sign-in, the password-required step, recovery and password

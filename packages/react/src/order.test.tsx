@@ -1,7 +1,8 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Order } from '@konfiqo/client/commerce';
+import { StorefrontError, type Order } from '@konfiqo/client/commerce';
 import { isOrderSettled, orderPollDelay, useOrder } from './use-order';
+import { useAccountOrder } from './use-account-order';
 import { apiError, mockClient, wrapper } from './test-utils';
 
 const order = (patch: Partial<Order> = {}): Order => ({
@@ -224,5 +225,105 @@ describe('useOrder', () => {
     for (const spy of spies) {
       expect(JSON.stringify(spy.mock.calls)).not.toContain('tok-secret');
     }
+  });
+});
+
+describe('useAccountOrder', () => {
+  it("loads the buyer's order by number, once, without polling", async () => {
+    const client = mockClient();
+    client.account.order.mockResolvedValue(order({ status: 'paid' }));
+    const { result } = renderHook(() => useAccountOrder('261115-ABC'), {
+      wrapper: wrapper(client),
+    });
+    expect(result.current.isLoading).toBe(true);
+    await flush();
+    expect(result.current.order?.status).toBe('paid');
+    expect(client.account.order).toHaveBeenCalledWith(
+      '261115-ABC',
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
+    await advance(60_000);
+    expect(client.account.order).toHaveBeenCalledOnce();
+  });
+
+  it('polls until final when asked, then stops', async () => {
+    const client = mockClient();
+    client.account.order
+      .mockResolvedValueOnce(order())
+      .mockResolvedValueOnce(order())
+      .mockResolvedValueOnce(
+        order({ status: 'paid', paymentStatus: 'succeeded' }),
+      );
+    const { result } = renderHook(
+      () => useAccountOrder('261115-ABC', { pollUntilFinal: true }),
+      { wrapper: wrapper(client) },
+    );
+    await flush();
+    expect(result.current.isPolling).toBe(true);
+    await advance(2000);
+    expect(client.account.order).toHaveBeenCalledTimes(2);
+    await advance(4000);
+    expect(client.account.order).toHaveBeenCalledTimes(3);
+    expect(result.current.order?.status).toBe('paid');
+    expect(result.current.isPolling).toBe(false);
+    await advance(120_000);
+    expect(client.account.order).toHaveBeenCalledTimes(3);
+  });
+
+  it('keeps polling through a transient error but stops at order_not_found', async () => {
+    const client = mockClient();
+    client.account.order
+      .mockRejectedValueOnce(apiError('network_error', 0, undefined))
+      .mockRejectedValueOnce(apiError('order_not_found', 404, undefined));
+    const { result } = renderHook(
+      () => useAccountOrder('N1', { pollUntilFinal: true }),
+      { wrapper: wrapper(client) },
+    );
+    await flush();
+    await advance(2000);
+    expect(client.account.order).toHaveBeenCalledTimes(2);
+    expect(result.current.error).toMatchObject({ code: 'order_not_found' });
+    await advance(60_000);
+    expect(client.account.order).toHaveBeenCalledTimes(2);
+  });
+
+  it('reads nothing without a number', async () => {
+    const client = mockClient();
+    const { result } = renderHook(() => useAccountOrder(null), {
+      wrapper: wrapper(client),
+    });
+    await flush();
+    expect(result.current.isLoading).toBe(false);
+    expect(result.current.order).toBeNull();
+    expect(client.account.order).not.toHaveBeenCalled();
+  });
+});
+
+describe('polling through coded server errors', () => {
+  it.each([
+    ['service_unavailable', 503, 140005001],
+    ['internal_error', 500, 140009001],
+    ['too_many_failures', 429, 140006002],
+    ['unavailable', 503, 140405001],
+    ['identity_unavailable', 503, 140405002],
+  ] as const)('keeps polling through a coded %s', async (key, status, num) => {
+    const client = mockClient();
+    client.account.order
+      .mockRejectedValueOnce(
+        new StorefrontError(key, status, key, undefined, { numericCode: num }),
+      )
+      .mockResolvedValueOnce(
+        order({ status: 'paid', paymentStatus: 'succeeded' }),
+      );
+    const { result } = renderHook(
+      () => useAccountOrder('N1', { pollUntilFinal: true }),
+      { wrapper: wrapper(client) },
+    );
+    await flush();
+    expect(result.current.error).toMatchObject({ code: key, numericCode: num });
+    expect(result.current.isPolling).toBe(true);
+    await advance(2000);
+    expect(client.account.order).toHaveBeenCalledTimes(2);
+    expect(result.current.order?.status).toBe('paid');
   });
 });

@@ -17,12 +17,13 @@ npm install @konfiqo/client
 
 ## Entries
 
-| Entry                      | What it is                                                                                                                                                          |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@konfiqo/client/commerce` | The Storefront API client (`createStorefrontClient`): catalog, carts, checkout, buyer order status and accounts, `StorefrontError`, models, money, cart-id storage. |
-| `@konfiqo/client/identity` | End-user sign-in against the customer identity service (`createIdentityClient`): code sign-in, sign-out, userinfo, account settings, `IdentityError`.               |
-| `@konfiqo/client/loyalty`  | The signed-in customer's loyalty summary and point history through the app gateway (`createLoyaltyClient`), `LoyaltyError`.                                         |
-| `@konfiqo/client`          | `SDK_VERSION`, `DEFAULT_TIMEOUT_MS`, the base error `KonfiqoError`, the request core (`createTransport`) and the end-user session (`createSession`, DPoP, tokens).  |
+| Entry                           | What it is                                                                                                                                                                     |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `@konfiqo/client/commerce`      | The Storefront API client (`createStorefrontClient`): catalog, carts, checkout, buyer order status and accounts, `StorefrontError`, models, money, cart-id storage.            |
+| `@konfiqo/client/identity`      | End-user sign-in against the customer identity service (`createIdentityClient`): code sign-in, sign-out, userinfo, account settings, `IdentityError`.                          |
+| `@konfiqo/client/loyalty`       | The signed-in customer's loyalty summary and point history through the app gateway (`createLoyaltyClient`), `LoyaltyError`.                                                    |
+| `@konfiqo/client/notifications` | Push device registration, topics, inbox and marketing consent through the app gateway, for guests and signed-in customers (`createNotificationsClient`), `NotificationsError`. |
+| `@konfiqo/client`               | `SDK_VERSION`, `DEFAULT_TIMEOUT_MS`, the base error `KonfiqoError`, the request core (`createTransport`) and the end-user session (`createSession`, DPoP, tokens).             |
 
 Browser-only helpers (presenting payment, the checkout challenge) are in
 [`@konfiqo/web`](https://github.com/Konfiqo/client-sdk/tree/main/packages/web#readme); the provider and hooks are in
@@ -1100,6 +1101,104 @@ while (page.nextCursor) {
   | `120103001` | `not_found`            | Loyalty is not set up for this store (`me()` answers `null`). |
   | `120105001` | `loyalty_unavailable`  | The loyalty service cannot answer for now.                    |
 
+## Notifications
+
+`@konfiqo/client/notifications` registers this app install as a push device
+and reads its topics and inbox through the app gateway, for guests and
+signed-in customers alike, and reads or changes the signed-in customer's
+marketing consent per channel.
+
+```ts
+import {
+  createNotificationsClient,
+  isNotificationsError,
+} from '@konfiqo/client/notifications';
+
+const notifications = createNotificationsClient({
+  session, // optional: signed in, calls are DPoP-signed
+  clientId: '<app client id (a UUID)>',
+  deviceStore, // { get, set, clear } of the device secret, e.g. secure storage
+}); // baseUrl: DEFAULT_GATEWAY_URL
+
+if ((await deviceStore.get()) === null) {
+  await notifications.register({
+    expoPushToken,
+    platform: 'ios', // or 'android'
+    appVersion: '1.4.0',
+  });
+} else {
+  await notifications.refresh({ expoPushToken, appVersion: '1.4.0' });
+}
+
+const topics = await notifications.topics(); // [{ key, label, subscribed }]
+await notifications.setTopics(['news']); // exactly these subscriptions
+
+let page = await notifications.inbox(); // { items }, newest first
+const older = page.items.at(-1);
+if (older) page = await notifications.inbox({ before: older.at });
+await notifications.markRead(page.items[0]!.id);
+
+// Signed in only:
+const consents = await notifications.consents();
+// { email, sms, whatsapp, push, textVersion }
+await notifications.setConsents({ email: true, textVersion: 'v3' });
+```
+
+- **Guest or signed in.** While the `session` is signed in, every call
+  carries the session's DPoP headers and nothing else names the app. Without
+  a session, or signed out, calls are guest calls: they send
+  `x-konfiqo-client: <clientId>` and no `Authorization` or `DPoP`. A
+  signed-in call whose token is refused is refreshed and retried once, never
+  sent again as a guest. Guests may register, refresh, read and set topics,
+  and read and mark the inbox; `consents()` and `setConsents()` reject
+  `not_signed_in` without a request.
+- **The device secret.** `register` creates a device and stores its secret
+  with `deviceStore.set`; the secret is in that one answer only, so keep it
+  where the app keeps credentials. Every later call sends it as
+  `x-device-secret`. Register once per install; afterwards call
+  `refresh({ expoPushToken?, appVersion? })` when the token or version
+  changes and after every sign-in and sign-out (it links the device to the
+  signed-in customer, or unlinks it for a guest). Topics stay.
+- **An unknown device.** A device call answered `device_unknown` (404,
+  `220102003`, `NOTIFICATIONS_DEVICE_UNKNOWN`; for example a device removed
+  after 60 days unseen) clears the stored secret, registers again once with
+  the last registration input this client knows (from `register`, updated by
+  `refresh`), and retries the call once. A client that has not registered in
+  this run knows no input: the error is surfaced, and the app registers.
+- **The inbox** answers at most `NOTIFICATIONS_INBOX_PAGE_SIZE` (50) items
+  per page; a shorter page is the last. The next page is
+  `inbox({ before: <last item's at> })`. Items are `{ id, kind ('topic' or
+'personal'), title, body, link (or null), at, read }`; a guest sees the
+  items of their subscribed topics of the last 30 days, a signed-in customer
+  also their own items (once the device is linked).
+- **Consent.** `setConsents({ email?, sms?, whatsapp?, push?, textVersion })`
+  grants (`true`) or withdraws (`false`) per channel; omitted channels stay.
+  `textVersion` names the consent text the customer was shown (required).
+  It answers the state after the change, as `consents()` does.
+- **Options.** `baseUrl` (default `DEFAULT_GATEWAY_URL`), `fetch` and
+  `timeoutMs`; every call takes `{ signal }`. As for loyalty, `baseUrl` must
+  be the gateway's public origin.
+- **Errors.** A failed call rejects with a `NotificationsError` (a
+  `KonfiqoError`; test with `isNotificationsError`) with `key`, `code` and
+  `status`, as `LoyaltyError` does; the SDK's own keys are the same
+  (`network_error`, `timeout`, `aborted`, `invalid_response`,
+  `not_signed_in`, `http_error`). The gateway's codes are those of the
+  loyalty table above. The notifications service answers:
+
+  | `code`      | `key`                          | When                                                  |
+  | ----------- | ------------------------------ | ----------------------------------------------------- |
+  | `220101001` | `invalid_request`              | A malformed body or query parameter (400).            |
+  | `220101002` | `unknown_topic`                | `setTopics` names an unknown or inactive topic (400). |
+  | `220102003` | `device_unknown`               | The device secret names no device (404); see above.   |
+  | `220103001` | `inbox_item_not_found`         | `markRead` names no item this device can see (404).   |
+  | `220105001` | `topics_unavailable`           | The topics could not be read for now (502).           |
+  | `220105002` | `notifications_not_configured` | Notifications are not set up for this store (503).    |
+  | `220301001` | `invalid_consent_body`         | A malformed consent body or `textVersion` (400).      |
+  | `220305001` | `consents_not_configured`      | Consent is not set up for this store (503).           |
+  | `220305002` | `consents_unavailable`         | Consent could not be read or written for now (502).   |
+  | `220305003` | `consent_write_refused`        | The store refused the consent change (502).           |
+  | `220909001` | `internal_error`               | The notifications service failed (500).               |
+
 ## The `@konfiqo/client` root
 
 ```ts
@@ -1111,7 +1210,7 @@ import {
 } from '@konfiqo/client';
 ```
 
-- `SDK_VERSION`: the version of this package (`'0.20.0'`).
+- `SDK_VERSION`: the version of this package (`'0.21.0'`).
 - `DEFAULT_TIMEOUT_MS`: the default per-request timeout, `15000`. The same
   binding is also exported by `@konfiqo/client/commerce`.
 - `KonfiqoError`: the base class of every error a client throws.

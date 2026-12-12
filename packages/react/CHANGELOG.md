@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.21.0
+
+- `NotificationsProvider`, `useNotificationsClient`, `useInbox` (pages by
+  `before`, `markRead`), `useTopics` (`setTopics`) and `useMessageConsents`
+  (`update`) for `@konfiqo/client/notifications`.
+- Peer dependency `@konfiqo/client` `0.21.0`.
+
 ## 0.20.0
 
 - `useAccountOrder(number, { pollUntilFinal })`: the signed-in buyer's own

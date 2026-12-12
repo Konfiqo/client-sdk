@@ -2,6 +2,8 @@ import {
   DEFAULT_TIMEOUT_MS,
   IdentityError,
   createTransport,
+  readErrorBody,
+  sdkErrorCode,
   type TransportErrors,
 } from '@konfiqo/client';
 
@@ -256,10 +258,13 @@ const errors: TransportErrors = {
         }),
   response: (status, body) => {
     const b = (body ?? {}) as Record<string, unknown>;
-    const code =
-      typeof b.error === 'string' && b.error ? b.error : 'http_error';
+    const read = readErrorBody(body);
+    const code = read.key ?? 'http_error';
     const text = typeof b.message === 'string' ? b.message : `HTTP ${status}`;
-    return new IdentityError(code, status, text);
+    return new IdentityError(code, status, text, {
+      numericCode:
+        read.key === null ? sdkErrorCode('http_error') : read.numericCode,
+    });
   },
   invalidResponse: (status) =>
     new IdentityError('invalid_response', status, 'The response is not JSON'),

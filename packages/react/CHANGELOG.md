@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.20.0
+
+- `useAccountOrder(number, { pollUntilFinal })`: the signed-in buyer's own
+  order by number (`account.order`), with the polling of `useOrder`.
+- Peer dependency `@konfiqo/client` `0.20.0`.
+
 ## 0.19.0
 
 No changes; released with the password sign-in of `@konfiqo/client` 0.19.0.

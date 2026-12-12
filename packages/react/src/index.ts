@@ -33,6 +33,7 @@ export {
   ORDER_POLL_MAX_MS,
 } from './use-order';
 export type { UseOrderOptions, UseOrderResult } from './use-order';
+export { useAccountOrder } from './use-account-order';
 export { useReturnActions } from './use-return-actions';
 export type {
   UseReturnActionsOptions,

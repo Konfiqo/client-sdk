@@ -1,4 +1,5 @@
 import { KonfiqoError } from '../errors';
+import { readErrorBody, sdkErrorCode } from '../sdk-error-codes';
 import type { TransportErrors } from '../transport';
 
 /**
@@ -38,17 +39,27 @@ export class IdentityError extends KonfiqoError {
   readonly code: IdentityClientErrorCode | IdentityApiErrorCode;
   /** HTTP status; `0` when no response arrived. */
   readonly status: number;
+  /**
+   * The 9-digit pool code: identity's (`error.code`, or `error_code` on
+   * OAuth routes), or the SDK's `21` code for the errors it raises itself.
+   * Null when the server sent none (an older identity).
+   */
+  readonly numericCode: number | null;
 
   constructor(
     code: IdentityClientErrorCode | IdentityApiErrorCode,
     status: number,
     message: string,
-    options?: { cause?: unknown },
+    options?: { cause?: unknown; numericCode?: number | null },
   ) {
     super(message, options);
     this.name = 'IdentityError';
     this.code = code;
     this.status = status;
+    this.numericCode =
+      options?.numericCode !== undefined
+        ? options.numericCode
+        : sdkErrorCode(code);
   }
 }
 
@@ -66,8 +77,8 @@ export const identityErrors: TransportErrors = {
         }),
   response: (status, body) => {
     const b = (body ?? {}) as Record<string, unknown>;
-    const code =
-      typeof b.error === 'string' && b.error ? b.error : 'http_error';
+    const read = readErrorBody(body);
+    const code = read.key ?? 'http_error';
     // `message` on flow routes, `error_description` on OAuth routes.
     const text =
       typeof b.message === 'string'
@@ -75,7 +86,10 @@ export const identityErrors: TransportErrors = {
         : typeof b.error_description === 'string'
           ? b.error_description
           : `HTTP ${status}`;
-    return new IdentityError(code, status, text);
+    return new IdentityError(code, status, text, {
+      numericCode:
+        read.key === null ? sdkErrorCode('http_error') : read.numericCode,
+    });
   },
   invalidResponse: (status) =>
     new IdentityError('invalid_response', status, 'The response is not JSON'),

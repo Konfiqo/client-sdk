@@ -1,4 +1,5 @@
 import { KonfiqoError } from './errors';
+import { readErrorBody } from './sdk-error-codes';
 
 /** Default request timeout, milliseconds. */
 export const DEFAULT_TIMEOUT_MS = 15_000;
@@ -132,8 +133,8 @@ const AUTH_FAILURE_CODES: ReadonlySet<string> = new Set([
  */
 function isAuthFailure(headers: Headers, body: unknown): boolean {
   if (/^\s*dpop\b/i.test(headers.get('www-authenticate') ?? '')) return true;
-  const code = (body as { error?: unknown } | undefined)?.error;
-  return typeof code === 'string' && AUTH_FAILURE_CODES.has(code);
+  const { key } = readErrorBody(body);
+  return key !== null && AUTH_FAILURE_CODES.has(key);
 }
 
 /**

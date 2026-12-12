@@ -13,7 +13,7 @@ buyer order status and returns.
 - No browser-only code and no components that render markup: the payment
   form, the checkout challenge, store content, consent, analytics and ad
   pixels are in [`@konfiqo/web/react`](https://github.com/Konfiqo/client-sdk/tree/main/packages/web#readme).
-- No runtime dependencies. Peer dependencies: `@konfiqo/client` `0.19.0`
+- No runtime dependencies. Peer dependencies: `@konfiqo/client` `0.20.0`
   and `react` ≥ 18. Install the client yourself, so your code and this
   package share one copy (`isStorefrontError` also recognises errors from a
   second copy, but one copy keeps the bundle small and `instanceof` exact).
@@ -346,6 +346,21 @@ const { order, error, isLoading, isPolling, refetch } = useOrder(id, token, {
 
 Also exported: `isOrderSettled(order)`, `orderPollDelay(attempt)`,
 `ORDER_POLL_MIN_MS`, `ORDER_POLL_MAX_MS`, `isDeadCartError(e)`.
+
+## `useAccountOrder(number, { pollUntilFinal })`
+
+```tsx
+const { order, error, isLoading, isPolling, refetch } = useAccountOrder(
+  '261115-ABC',
+  { pollUntilFinal: true },
+);
+```
+
+The signed-in buyer's own order (`account.order(number)`, by `order.number`),
+with no order token, so an order placed on the web or another device opens
+too. Same result and polling as `useOrder`. A `null` number reads nothing;
+`error` is `not_signed_in` without a session and `order_not_found` for a
+number that is not the buyer's.
 
 ## `useReturnActions(orderId, token, { onDone })`
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.20.0
+
+No code changes. `@konfiqo/client` 0.20.0 adds `account.order`, the checkout
+`returnUrl` and `numericCode` on its errors. Peer dependencies
+`@konfiqo/client` and `@konfiqo/client-react` `0.20.0`.
+
 ## 0.19.0
 
 No code changes. The `identity` client of `@konfiqo/client` 0.19.0 adds

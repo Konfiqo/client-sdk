@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.20.0
+
+Order detail through the account, the checkout `returnUrl`, and numeric
+error codes.
+
+- `@konfiqo/client/commerce`:
+  - `account.order(number)`: `GET /v1/account/orders/:number`, the
+    signed-in buyer's own order, normalized like `orders.get`; rejects
+    `not_signed_in` or `order_not_found`.
+  - `RedirectCheckoutResult` and `EmbeddedCheckoutResult` gain optional
+    `returnUrl`: the URL the payment provider returns to (absent on a
+    reopen by someone who is not the buyer, or when commerce could not read
+    it back; `closed` never has it).
+  - New error code `too_many_orders` (429).
+  - `StorefrontError.numericCode: number | null`: the 9-digit pool code read
+    from the new body `{ "error": { "code", "key" }, ...extras }`. `code`
+    stays the string key. The status-level keys the API now answers
+    (`forbidden`, `not_found`, `service_unavailable`, `internal_error`,
+    `too_many_failures`) arrive as `http_error` with the server's
+    `numericCode`; `unauthorized` stays `unauthorized`. A legacy
+    `{ "error": "<key>" }` body still parses, with `numericCode` null.
+- `IdentityError.numericCode: number | null`, from identity's
+  `error.code`, or `error_code` on the OAuth routes; `code` stays the string.
+- SDK-own errors (`network_error`, `timeout`, `aborted`, `invalid_response`,
+  `http_error`, `unknown_error`, `rate_limited`, `unauthorized`,
+  `not_signed_in`, `session_expired`, a locally refused `invalid_request`,
+  `checkout_incomplete`) carry codes `21 01 TT NNN`, declared in
+  `SDK_ERROR_CODES` (exported from the root).
+- Requires the commerce and identity versions that answer the coded bodies
+  (older ones still work, with `numericCode` null).
+
 ## 0.19.0
 
 Password sign-in, the password-required step, recovery and password

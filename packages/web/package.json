@@ -1,6 +1,6 @@
 {
   "name": "@konfiqo/web",
-  "version": "0.19.0",
+  "version": "0.20.0",
   "description": "Browser parts of the Konfiqo commerce client: payment and Turnstile helpers, and React components under @konfiqo/web/react.",
   "license": "MIT",
   "keywords": [
@@ -68,8 +68,8 @@
     "@markdoc/markdoc": "^0.5.14"
   },
   "peerDependencies": {
-    "@konfiqo/client": "0.19.0",
-    "@konfiqo/client-react": "0.19.0",
+    "@konfiqo/client": "0.20.0",
+    "@konfiqo/client-react": "0.20.0",
     "react": ">=18"
   },
   "peerDependenciesMeta": {
@@ -81,8 +81,8 @@
     }
   },
   "devDependencies": {
-    "@konfiqo/client": "0.19.0",
-    "@konfiqo/client-react": "0.19.0",
+    "@konfiqo/client": "0.20.0",
+    "@konfiqo/client-react": "0.20.0",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@types/jsdom": "^21.1.7",

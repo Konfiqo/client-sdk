@@ -53,6 +53,7 @@ export function mockClient(): MockClient {
     orders: { get: fail(), createReturn: fail(), cancelReturn: fail() },
     account: {
       get: fail(),
+      order: fail(),
       updateProfile: fail(),
       saveAddresses: fail(),
     },

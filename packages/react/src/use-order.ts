@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { isStorefrontError, type Order } from '@konfiqo/client/commerce';
 import type { StorefrontHookError } from './cart-store';
 import { useStorefrontContext } from './provider';
@@ -33,6 +33,11 @@ function isTransient(e: unknown): boolean {
     case 'rate_limited':
     case 'order_unavailable':
     case 'http_error':
+    case 'internal_error':
+    case 'service_unavailable':
+    case 'too_many_failures':
+    case 'unavailable':
+    case 'identity_unavailable':
       return true;
     default:
       return false;
@@ -44,7 +49,7 @@ export interface UseOrderOptions {
   /**
    * Keep reading until the order is settled ({@link isOrderSettled}),
    * backing off 2 s → 4 s → 8 s → 15 s (then every 15 s). Transient
-   * errors (network, timeout, throttling, `order_unavailable`) keep
+   * errors (network, timeout, throttling, `order_unavailable`, 5xx answers) keep
    * polling; others stop it.
    */
   pollUntilFinal?: boolean;
@@ -72,19 +77,16 @@ interface State {
 }
 
 /**
- * The buyer's order (`orders.get(orderId, token)`), e.g. on the page the
- * payment provider returns to (`/orders/{orderId}?token=`). The token is
- * the buyer's only key to the order: this hook never logs it or puts it
- * anywhere but the request; do not send it to analytics either.
+ * The read-and-poll core of {@link useOrder} and `useAccountOrder`. `scope`
+ * (the client) and `key` (what is read; null reads nothing) restart the
+ * read when they change; `read` fetches the order. Internal.
  */
-export function useOrder(
-  orderId: string | null | undefined,
-  token: string | null | undefined,
-  options: UseOrderOptions = {},
+export function useOrderReader(
+  scope: unknown,
+  key: string | null,
+  read: (signal: AbortSignal) => Promise<Order>,
+  poll: boolean,
 ): UseOrderResult {
-  const { client } = useStorefrontContext();
-  const poll = options.pollUntilFinal ?? false;
-  const key = orderId && token ? `${orderId} ${token}` : null;
   const [state, setState] = useState<State>({
     key: null,
     order: null,
@@ -92,13 +94,15 @@ export function useOrder(
     isPolling: false,
   });
   const [nonce, setNonce] = useState(0);
+  const readRef = useRef(read);
+  readRef.current = read;
 
   useEffect(() => {
-    if (!orderId || !token) {
+    if (key === null) {
       setState({ key: null, order: null, error: null, isPolling: false });
       return;
     }
-    const k = `${orderId} ${token}`;
+    const k = key;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     let attempt = 0;
@@ -109,9 +113,7 @@ export function useOrder(
     };
     const tick = async () => {
       try {
-        const order = await client.orders.get(orderId, token, {
-          signal: controller.signal,
-        });
+        const order = await readRef.current(controller.signal);
         if (controller.signal.aborted) return;
         setState({ key: k, order, error: null, isPolling: false });
         if (poll && !isOrderSettled(order)) schedule(0);
@@ -141,7 +143,7 @@ export function useOrder(
       controller.abort();
       clearTimeout(timer);
     };
-  }, [client, orderId, token, poll, nonce]);
+  }, [scope, key, poll, nonce]);
 
   const refetch = useCallback(() => setNonce((n) => n + 1), []);
   if (state.key !== key) {
@@ -160,4 +162,25 @@ export function useOrder(
     isPolling: state.isPolling,
     refetch,
   };
+}
+
+/**
+ * The buyer's order (`orders.get(orderId, token)`), e.g. on the page the
+ * payment provider returns to (`/orders/{orderId}?token=`). The token is
+ * the buyer's only key to the order: this hook never logs it or puts it
+ * anywhere but the request; do not send it to analytics either.
+ */
+export function useOrder(
+  orderId: string | null | undefined,
+  token: string | null | undefined,
+  options: UseOrderOptions = {},
+): UseOrderResult {
+  const { client } = useStorefrontContext();
+  const key = orderId && token ? `${orderId} ${token}` : null;
+  return useOrderReader(
+    client,
+    key,
+    (signal) => client.orders.get(orderId!, token!, { signal }),
+    options.pollUntilFinal ?? false,
+  );
 }

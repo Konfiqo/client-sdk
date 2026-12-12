@@ -869,6 +869,14 @@ export interface EmbeddedCheckoutResult extends CheckoutResultBase {
   presentation: 'embedded';
   /** The form to render. */
   embed: CheckoutEmbed;
+  /**
+   * The exact URL commerce gave the payment provider to come back to: a
+   * native app closes its web view on the first navigation whose URL,
+   * without query and fragment, equals it. Absent when the caller is not
+   * the order's buyer (a reopen) or commerce could not read it back. Decide
+   * the outcome from the order's status, never from this URL.
+   */
+  returnUrl?: string;
 }
 
 /** Send the buyer's browser to `url` (top-level navigation, not an iframe). */
@@ -877,6 +885,8 @@ export interface RedirectCheckoutResult extends CheckoutResultBase {
   presentation: 'redirect';
   /** The provider's payment page. */
   url: string;
+  /** As on {@link EmbeddedCheckoutResult.returnUrl}. */
+  returnUrl?: string;
 }
 
 /** Payment cannot be (re)opened: show the order status page. */

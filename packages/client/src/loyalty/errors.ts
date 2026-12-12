@@ -1,8 +1,10 @@
 import { KonfiqoError } from '../errors';
+import { sdkErrorCode } from '../sdk-error-codes';
 import type { TransportErrors } from '../transport';
 
 /**
- * Keys the SDK assigns itself (`code` is `0` for these):
+ * Keys the SDK assigns itself (`code` is the SDK's `21` code for these,
+ * see `SDK_ERROR_CODES`):
  * - `network_error` — the gateway could not be reached;
  * - `timeout` — no response within the timeout;
  * - `aborted` — the caller's `signal` aborted the request;
@@ -45,7 +47,11 @@ const ERROR_BRAND = Symbol.for('@konfiqo/client/loyalty-error');
  */
 export class LoyaltyError extends KonfiqoError {
   readonly key: LoyaltyErrorKey;
-  /** The 9-digit wire code; `0` for SDK-side failures and bodiless errors. */
+  /**
+   * The 9-digit pool code: the service's from the body, or the SDK's `21`
+   * code for SDK-side failures and bodiless errors (`0` only for a key the
+   * SDK has no code for).
+   */
   readonly code: number;
   /** HTTP status; `0` when no response arrived. */
   readonly status: number;
@@ -61,7 +67,8 @@ export class LoyaltyError extends KonfiqoError {
     this.name = 'LoyaltyError';
     this.key = key;
     this.status = status;
-    this.code = code;
+    // The one place the SDK-side default lives: a `0` code takes the SDK's.
+    this.code = code !== 0 ? code : (sdkErrorCode(key) ?? 0);
     Object.defineProperty(this, ERROR_BRAND, { value: true });
   }
 }

@@ -234,6 +234,7 @@ Path arguments (slugs, ids) that are empty, `.` or `..` reject with a
 | `orders.cancelReturn(orderId, returnId, token)`                                         | `POST /v1/orders/:id/returns/:returnId/cancel` | `OrderReturn`, now `cancelled`                                                                                                                                                                               |
 | `carts.recover(token)`                                                                  | `POST /v1/carts/recover`                       | `{ cartId }`: a **new** cart with the abandoned cart's lines (see [Accounts](#accounts-and-cart-recovery))                                                                                                   |
 | `account.get(page?)`                                                                    | `GET /v1/account`                              | `Account`: profile, `savedAddresses`, one page of `orders` (20, newest first)                                                                                                                                |
+| `account.order(number)`                                                                 | `GET /v1/account/orders/:number`               | `Order`: one of the signed-in buyer's own orders by `order.number`, no token (`order_not_found` for another buyer's)                                                                                         |
 | `account.updateProfile({ name, surname, phone })`                                       | `PUT /v1/account/profile`                      | nothing                                                                                                                                                                                                      |
 | `account.saveAddresses(list)`                                                           | `PUT /v1/account/addresses`                    | `SavedAddress[]` as stored (max 5, one default)                                                                                                                                                              |
 | `media.url(key)`                                                                        | none                                           | absolute image URL (synchronous)                                                                                                                                                                             |
@@ -486,7 +487,18 @@ Every failure is a `StorefrontError` with `code`, `status` (HTTP status, `0`
 without a response), `message` (for logs, not for logic) and `details`
 (typed per code). `StorefrontError` extends `KonfiqoError` from
 `@konfiqo/client`, the base of every error a Konfiqo client throws. Switch
-on `code`:
+on `code`. `numericCode` is the 9-digit pool code (`number | null`): the
+server's `error.code`, or the SDK's own `21…` code for errors it raises
+itself (`network_error` 210105001, `timeout` 210107001, `aborted`
+210101003, `invalid_response` 210105002, `http_error` 210105003,
+`unknown_error` 210105004, `rate_limited` 210106001, `unauthorized`
+210102001, local `invalid_request` 210101001 and `checkout_incomplete`
+210101002; the table is `SDK_ERROR_CODES`). Against an older API that
+sends only a string key, it is the SDK's code when that key is also an SDK
+key (for example `not_signed_in`), else `null`. Show
+messages by `numericCode`. The API's status-level keys (`unauthorized`,
+`forbidden`, `not_found`, `service_unavailable`, `internal_error`,
+`too_many_failures`) are `code`s too:
 
 ```ts
 import { isStorefrontError } from '@konfiqo/client/commerce';
@@ -572,6 +584,7 @@ To tell any client failure from other errors, use
 | `challenge_failed`        | 403      |                                                                                                                                                                                                                                                    | the token was invalid, expired or already used: `reset()` the widget, check out with the new token                                                                            |
 | `challenge_unavailable`   | 503      |                                                                                                                                                                                                                                                    | the challenge could not be verified right now: retry in a moment                                                                                                              |
 | `too_many_open_orders`    | 429      |                                                                                                                                                                                                                                                    | too many unpaid orders from this buyer: finish or wait out a pending payment                                                                                                  |
+| `too_many_orders`         | 429      |                                                                                                                                                                                                                                                    | too many orders from this buyer in a short time (mobile checkouts): wait and retry later                                                                                      |
 | `not_signed_in`           | 401      |                                                                                                                                                                                                                                                    | no valid session cookie: sign in                                                                                                                                              |
 | `profile_required`        | 409      |                                                                                                                                                                                                                                                    | save the profile before saving addresses                                                                                                                                      |
 | `invalid_recovery_token`  | 400      |                                                                                                                                                                                                                                                    | the recovery link is malformed or not for this store                                                                                                                          |
@@ -609,11 +622,19 @@ order, so retrying is your decision, per code (`checkout_in_progress`,
 
 `carts.checkout` answers how to present payment, by `presentation`:
 
-| `presentation` | Fields                     | Do                                                                                                                                        |
-| -------------- | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `embedded`     | `embed: { kind, content }` | render the provider's form in your page                                                                                                   |
-| `redirect`     | `url`                      | top-level navigation to `url` (never an iframe)                                                                                           |
-| `closed`       | `page` (+ `orderStatus`)   | payment cannot be (re)opened: show the order status page. `page` is `paid`, `cancelled`, `processing`, `expired`, `failed` or `not_found` |
+| `presentation` | Fields                                   | Do                                                                                                                                        |
+| -------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `embedded`     | `embed: { kind, content }`, `returnUrl?` | render the provider's form in your page                                                                                                   |
+| `redirect`     | `url`, `returnUrl?`                      | top-level navigation to `url` (never an iframe)                                                                                           |
+| `closed`       | `page` (+ `orderStatus`)                 | payment cannot be (re)opened: show the order status page. `page` is `paid`, `cancelled`, `processing`, `expired`, `failed` or `not_found` |
+
+`returnUrl` (on `embedded` and `redirect`) is the exact URL commerce gave the
+provider to come back to. A native app that shows payment in a web view
+closes it on the first navigation whose URL, without query and fragment,
+equals `returnUrl`'s, then reads the order (`account.order`): the order's
+status decides the outcome, never the URL. It is absent when the caller is
+not the order's buyer (a reopen) or commerce could not read it back, and
+`closed` never has it.
 
 Present it with `mountPayment` from
 [`@konfiqo/web`](https://github.com/Konfiqo/client-sdk/tree/main/packages/web#payment), or with `<PaymentForm>` from
@@ -1000,8 +1021,10 @@ await identity.signOut(); // revokes the refresh token, clears the store
   `flow_not_found`, `too_many_code_requests`, `invalid_credentials` or
   `password_too_short`, or one of the SDK's:
   `session_expired`, `not_signed_in`, `http_error`, `invalid_response`,
-  `network_error`, `timeout`, `aborted`) and `status` (`0` without a
-  response).
+  `network_error`, `timeout`, `aborted`), `status` (`0` without a
+  response) and `numericCode`: the 9-digit pool code from identity's
+  `error.code` (`error_code` on the OAuth routes), or the SDK's `21…` code
+  for its own errors; `null` against an older identity.
 
 ## Loyalty
 
@@ -1055,8 +1078,9 @@ while (page.nextCursor) {
   needs the Web Crypto API.
 - **Errors.** A failed call rejects with a `LoyaltyError` (a `KonfiqoError`;
   test with `isLoyaltyError`, which also recognises one from another copy of
-  the SDK) with `key`, `code` (the 9-digit wire code, `0` for SDK failures)
-  and `status` (`0` without a response). Switch on `code` or `key`, never on
+  the SDK) with `key`, `code` (the 9-digit pool code: the service's, or the
+  SDK's `21…` code for SDK failures, e.g. `network_error` 210105001) and
+  `status` (`0` without a response). Switch on `code` or `key`, never on
   `message`. The SDK's own keys: `network_error`, `timeout`, `aborted`,
   `invalid_response`, `not_signed_in`, `http_error`. A 401 is retried once
   after a token refresh; a refresh identity refuses rejects `IdentityError`
@@ -1087,7 +1111,7 @@ import {
 } from '@konfiqo/client';
 ```
 
-- `SDK_VERSION`: the version of this package (`'0.19.0'`).
+- `SDK_VERSION`: the version of this package (`'0.20.0'`).
 - `DEFAULT_TIMEOUT_MS`: the default per-request timeout, `15000`. The same
   binding is also exported by `@konfiqo/client/commerce`.
 - `KonfiqoError`: the base class of every error a client throws.

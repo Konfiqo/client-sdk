@@ -1,7 +1,13 @@
 /** Version of the `@konfiqo/client` package. */
-export const SDK_VERSION = '0.19.0';
+export const SDK_VERSION = '0.20.0';
 
 export { KonfiqoError } from './errors';
+export {
+  SDK_ERROR_CODES,
+  readErrorBody,
+  sdkErrorCode,
+} from './sdk-error-codes';
+export type { SdkErrorKey } from './sdk-error-codes';
 export { DEFAULT_TIMEOUT_MS, createTransport } from './transport';
 export type {
   Transport,

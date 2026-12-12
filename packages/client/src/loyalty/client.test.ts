@@ -79,18 +79,22 @@ describe('me()', () => {
     const { loyalty } = setup(() => new Response(null, { status: 404 }));
     await expect(loyalty.me()).rejects.toMatchObject({
       key: 'http_error',
-      code: 0,
+      code: 210105003,
       status: 404,
     });
   });
 
-  it('a non-JSON 502 is http_error, status 502, code 0', async () => {
+  it('a non-JSON 502 is http_error, status 502, code 210105003', async () => {
     const { loyalty } = setup(
       () => new Response('<html>bad gateway</html>', { status: 502 }),
     );
     const e = await loyalty.me().catch((x: unknown) => x);
     expect(e).toBeInstanceOf(LoyaltyError);
-    expect(e).toMatchObject({ key: 'http_error', status: 502, code: 0 });
+    expect(e).toMatchObject({
+      key: 'http_error',
+      status: 502,
+      code: 210105003,
+    });
   });
 
   it('passes unknown movement-like fields through untouched', async () => {
@@ -231,7 +235,7 @@ describe('client', () => {
         name: 'LoyaltyError',
         key: 'not_signed_in',
         status: 0,
-        code: 0,
+        code: 210102002,
       });
     }
     expect(calls).toHaveLength(0);

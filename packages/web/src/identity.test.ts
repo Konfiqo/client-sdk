@@ -471,3 +471,32 @@ describe('browser settings', () => {
     expect(sent).toHaveLength(0);
   });
 });
+
+describe('browser identity numericCode', () => {
+  it('reads the coded body and the SDK-own errors', async () => {
+    const id = createBrowserIdentity({
+      clientId: 'c',
+      fetch: (async () =>
+        new Response(
+          JSON.stringify({
+            error: { code: 130101002, key: 'invalid_code' },
+            message: 'The code is wrong',
+          }),
+          { status: 400, headers: { 'content-type': 'application/json' } },
+        )) as unknown as typeof fetch,
+    });
+    const e = await id.whoami().catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(IdentityError);
+    expect((e as IdentityError).code).toBe('invalid_code');
+    expect((e as IdentityError).numericCode).toBe(130101002);
+
+    const down = createBrowserIdentity({
+      clientId: 'c',
+      fetch: (async () => {
+        throw new TypeError('offline');
+      }) as unknown as typeof fetch,
+    });
+    const n = (await down.whoami().catch((x: unknown) => x)) as IdentityError;
+    expect([n.code, n.numericCode]).toEqual(['network_error', 210105001]);
+  });
+});

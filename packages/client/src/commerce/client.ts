@@ -401,6 +401,15 @@ export interface StorefrontClient {
      */
     get(page?: number, options?: RequestOptions): Promise<Account>;
     /**
+     * `GET /v1/account/orders/:number`: one of the signed-in buyer's own
+     * orders (by `order.number`, e.g. `261115-ABC`), the same order as
+     * `orders.get` without a token; needs no order token, so an order
+     * placed on the web or another device opens too. Rejects
+     * `not_signed_in` (401) and `order_not_found` (404, also for another
+     * buyer's number).
+     */
+    order(number: string, options?: RequestOptions): Promise<Order>;
+    /**
      * `PUT /v1/account/profile`: saves name, surname and a Turkish mobile
      * phone. Creates the buyer's record on first save.
      */
@@ -744,6 +753,15 @@ export function createStorefrontClient(
             : `/v1/account?page=${encodeURIComponent(String(page))}`,
           undefined,
           o,
+        ),
+      order: async (number, o) =>
+        normalizeOrder(
+          await send<Order>(
+            'GET',
+            `/v1/account/orders/${seg(number)}`,
+            undefined,
+            o,
+          ),
         ),
       updateProfile: (profile, o) =>
         send<void>(

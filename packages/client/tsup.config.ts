@@ -6,6 +6,7 @@ export default defineConfig({
     'commerce/index': 'src/commerce/index.ts',
     'identity/index': 'src/identity/index.ts',
     'loyalty/index': 'src/loyalty/index.ts',
+    'notifications/index': 'src/notifications/index.ts',
   },
   format: ['esm', 'cjs'],
   dts: true,

@@ -23,13 +23,18 @@ describe('package.json', () => {
     expect(pkg.dependencies).toBeUndefined();
   });
 
-  it('exports exactly the root, /commerce, /identity, /loyalty and package.json', () => {
+  it('exports exactly the root, /commerce, /identity, /loyalty, /notifications and package.json', () => {
     expect(Object.keys(pkg.exports ?? {}).sort()).toEqual([
       '.',
       './commerce',
       './identity',
       './loyalty',
+      './notifications',
       './package.json',
     ]);
+  });
+
+  it('package exports list includes ./notifications', () => {
+    expect(pkg.exports).toHaveProperty(['./notifications']);
   });
 });

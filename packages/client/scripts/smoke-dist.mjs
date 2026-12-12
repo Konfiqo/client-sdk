@@ -13,13 +13,14 @@ const pkg = JSON.parse(
   readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
 );
 
-for (const [name, root, commerce, identity, loyalty] of [
+for (const [name, root, commerce, identity, loyalty, notifications] of [
   [
     'esm',
     await import('@konfiqo/client'),
     await import('@konfiqo/client/commerce'),
     await import('@konfiqo/client/identity'),
     await import('@konfiqo/client/loyalty'),
+    await import('@konfiqo/client/notifications'),
   ],
   [
     'cjs',
@@ -27,6 +28,7 @@ for (const [name, root, commerce, identity, loyalty] of [
     require('@konfiqo/client/commerce'),
     require('@konfiqo/client/identity'),
     require('@konfiqo/client/loyalty'),
+    require('@konfiqo/client/notifications'),
   ],
 ]) {
   assert.equal(root.SDK_VERSION, pkg.version, `${name}: SDK_VERSION`);
@@ -153,6 +155,54 @@ for (const [name, root, commerce, identity, loyalty] of [
   );
   const lerr = new loyalty.LoyaltyError('not_found', 404, 120103001, 'm');
   assert.ok(lerr instanceof root.KonfiqoError, `${name}: LoyaltyError base`);
+
+  // Notifications: one error base across entries, a guest registration in
+  // plain Node (client id header, secret stored).
+  const nerr = new notifications.NotificationsError(
+    'device_unknown',
+    404,
+    notifications.NOTIFICATIONS_DEVICE_UNKNOWN,
+    'm',
+  );
+  assert.ok(
+    nerr instanceof root.KonfiqoError,
+    `${name}: NotificationsError base`,
+  );
+  let stored = null;
+  const sent = [];
+  const nclient = notifications.createNotificationsClient({
+    clientId: '00000000-0000-4000-8000-000000000000',
+    deviceStore: {
+      get: async () => stored,
+      set: async (s) => {
+        stored = s;
+      },
+      clear: async () => {
+        stored = null;
+      },
+    },
+    fetch: async (url, init) => {
+      sent.push(init.headers);
+      return new Response(
+        JSON.stringify({ deviceId: 'd', deviceSecret: 's' }),
+        { status: 201 },
+      );
+    },
+  });
+  assert.deepEqual(
+    await nclient.register({
+      expoPushToken: 'ExponentPushToken[x]',
+      platform: 'android',
+      appVersion: '1.0.0',
+    }),
+    { deviceId: 'd' },
+  );
+  assert.equal(stored, 's', `${name}: device secret stored`);
+  assert.equal(
+    sent[0]['x-konfiqo-client'],
+    '00000000-0000-4000-8000-000000000000',
+    `${name}: guest header`,
+  );
 }
 
 // Server-safe: no entry or chunk starts with a 'use client' directive (or
@@ -170,6 +220,8 @@ for (const entry of [
   'identity/index.cjs',
   'loyalty/index.js',
   'loyalty/index.cjs',
+  'notifications/index.js',
+  'notifications/index.cjs',
 ]) {
   assert.ok(files.includes(entry), `missing dist/${entry}`);
 }

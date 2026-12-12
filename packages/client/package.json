@@ -69,6 +69,16 @@
         "default": "./dist/loyalty/index.cjs"
       }
     },
+    "./notifications": {
+      "import": {
+        "types": "./dist/notifications/index.d.ts",
+        "default": "./dist/notifications/index.js"
+      },
+      "require": {
+        "types": "./dist/notifications/index.d.cts",
+        "default": "./dist/notifications/index.cjs"
+      }
+    },
     "./package.json": "./package.json"
   },
   "files": [

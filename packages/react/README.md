@@ -13,7 +13,7 @@ buyer order status and returns.
 - No browser-only code and no components that render markup: the payment
   form, the checkout challenge, store content, consent, analytics and ad
   pixels are in [`@konfiqo/web/react`](https://github.com/Konfiqo/client-sdk/tree/main/packages/web#readme).
-- No runtime dependencies. Peer dependencies: `@konfiqo/client` `0.18.1`
+- No runtime dependencies. Peer dependencies: `@konfiqo/client` `0.19.0`
   and `react` ≥ 18. Install the client yourself, so your code and this
   package share one copy (`isStorefrontError` also recognises errors from a
   second copy, but one copy keeps the bundle small and `instanceof` exact).

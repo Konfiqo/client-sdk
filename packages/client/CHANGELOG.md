@@ -1,5 +1,51 @@
 # Changelog
 
+## 0.19.0
+
+Password sign-in, the password-required step, recovery and password
+settings, for tenants whose identity password policy is not `off`.
+
+- `@konfiqo/client/identity`:
+  - `IdentityFlow` gains `passwordPolicy` (`'off'`, `'optional'` or
+    `'required'`; `'off'` when the server does not say) and, on settings
+    flows, `passwordSet`.
+  - `startLogin({ intent: 'recover' })` (`StartLoginOptions`) starts a
+    recovery ("Şifremi unuttum").
+  - `signInWithPassword(flow, identifier, password)` signs in with a DPoP
+    proof and stores the tokens like `verifyCode`.
+  - `verifyCode` now resolves `SignInResult | PasswordRequired`:
+    `{ state: 'password_required' }` (nothing stored) when a password must
+    be set first; `setPassword(flow, password)` then completes the sign-in with the
+    same key and stores the tokens.
+  - `SignInResult` gains `passwordSet`.
+  - New `SettingsStep` variants
+    `{method: 'password', password, current_password?}` and
+    `{method: 'password', remove: true}`;
+    `SettingsResult` gains `passwordSet` (from the answer's
+    `password_set`).
+  - New types `PasswordPolicy`, `PasswordRequired`, `StartLoginOptions`.
+  - Identity's error codes pass through as `IdentityError.code`:
+    `invalid_credentials`, `password_too_short`, `password_too_long`,
+    `password_too_common`, `password_contains_identifier`,
+    `password_not_allowed`, `method_not_allowed`.
+- `@konfiqo/web` (`createBrowserIdentity`): `start({ intent: 'recover' })`,
+  `signInWithPassword(flow, identifier, password, turnstileToken)` (CSRF and
+  Turnstile tokens), `setPassword(flow, password)` (CSRF token only);
+  `verifyCode` resolves `BrowserSignInResult | BrowserPasswordRequired`;
+  `BrowserLoginFlow` gains `passwordPolicy`. New types `PasswordPolicy`,
+  `BrowserSignInResult`, `BrowserPasswordRequired`,
+  `BrowserLoginStartOptions`.
+- `@konfiqo/web` password settings for the account page:
+  - `startSettings()`: a `BrowserSettingsFlow` with `passwordSet`,
+    `passwordPolicy`, `methods` and `csrfToken`;
+  - `requestReverifyCode(flow, identifier)` and `checkCode(flow, code)`;
+  - `setSettingsPassword(flow, password)`,
+    `changePassword(flow, { current, next })` and `removePassword(flow)`,
+    which resolve `BrowserPasswordResult`, `{ state: 'done', passwordSet }`.
+- Migrating: code that reads `verifyCode(...).registered` must first check
+  for `'state' in result`; a flow literal typed `BrowserLoginFlow` needs
+  `passwordPolicy`.
+
 ## 0.18.1
 
 No changes; released with `@konfiqo/react-native` 0.18.1.

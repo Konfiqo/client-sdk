@@ -118,6 +118,7 @@ for (const [name, root, commerce, identity, loyalty] of [
         : new Response(
             JSON.stringify({
               registered: false,
+              password_set: true,
               access_token: 'at',
               refresh_token: 'rt',
               token_type: 'DPoP',
@@ -132,7 +133,11 @@ for (const [name, root, commerce, identity, loyalty] of [
     session,
   });
   const flow = await ids.startLogin();
-  assert.deepEqual(await ids.verifyCode(flow, '123456'), { registered: false });
+  assert.equal(flow.passwordPolicy, 'off');
+  assert.deepEqual(await ids.verifyCode(flow, '123456'), {
+    registered: false,
+    passwordSet: true,
+  });
   assert.match(
     seen[1].headers.dpop,
     /^[\w-]+\.[\w-]+\.[\w-]+$/,

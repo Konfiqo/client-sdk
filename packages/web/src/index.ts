@@ -18,7 +18,13 @@ export type {
   BrowserIdentityOptions,
   BrowserLoginFlow,
   BrowserLoginStart,
+  BrowserLoginStartOptions,
+  BrowserPasswordRequired,
+  BrowserPasswordResult,
   BrowserSessionInfo,
+  BrowserSettingsFlow,
+  BrowserSignInResult,
+  PasswordPolicy,
   SignInChallengeInfo,
 } from './identity';
 export {

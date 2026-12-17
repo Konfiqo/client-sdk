@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.22.0
+
+The customer wallet through the app gateway.
+
+- New entry `@konfiqo/client/wallet`: `createWalletClient({ session, baseUrl?,
+fetch?, timeoutMs? })` with `me`, `movements({ limit?, cursor?, type?, from?,
+to? })`, `movement(id)`, `startTopup({ amountMinor, buyer, idempotencyKey? })`
+  and `topup(id)`. Signed-in only (`not_signed_in` without a request), DPoP
+  session and 401 refresh as `@konfiqo/client/loyalty`.
+  - `startTopup` sends an `Idempotency-Key`: the given one, or a generated
+    UUID (also without `crypto.randomUUID`, as in React Native) that the
+    client's own retry after a token refresh reuses.
+  - Errors are `WalletError` (`isWalletError`), coded like `LoyaltyError`;
+    `WALLET_NOT_ENABLED` is `190103001`.
+
 ## 0.21.0
 
 Push notifications through the app gateway.

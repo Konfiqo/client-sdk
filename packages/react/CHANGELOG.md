@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.22.0
+
+- `WalletProvider`, `useWalletClient`, `useWallet`, `useWalletMovements`
+  (pages by cursor; `type`, `from`, `to` filters) and `useWalletTopup`
+  (`start`, `result`, `pending`, `error`, `reset`) for
+  `@konfiqo/client/wallet`.
+- Peer dependency `@konfiqo/client` `0.22.0`.
+
 ## 0.21.0
 
 - `NotificationsProvider`, `useNotificationsClient`, `useInbox` (pages by

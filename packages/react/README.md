@@ -13,7 +13,7 @@ buyer order status and returns.
 - No browser-only code and no components that render markup: the payment
   form, the checkout challenge, store content, consent, analytics and ad
   pixels are in [`@konfiqo/web/react`](https://github.com/Konfiqo/client-sdk/tree/main/packages/web#readme).
-- No runtime dependencies. Peer dependencies: `@konfiqo/client` `0.21.0`
+- No runtime dependencies. Peer dependencies: `@konfiqo/client` `0.22.0`
   and `react` ≥ 18. Install the client yourself, so your code and this
   package share one copy (`isStorefrontError` also recognises errors from a
   second copy, but one copy keeps the bundle small and `instanceof` exact).
@@ -320,6 +320,40 @@ function History() {
   customer who was signed in stays `signedIn`.
 - `useLoyaltyClient()` returns the provider's client. All three hooks throw
   outside a `LoyaltyProvider`.
+
+## `WalletProvider`, `useWallet()`, `useWalletMovements()` and `useWalletTopup()`
+
+```tsx
+import { createWalletClient } from '@konfiqo/client/wallet';
+
+const wallet = createWalletClient({ session }); // create once
+
+<WalletProvider client={wallet}>
+  <App />
+</WalletProvider>;
+
+function Balance() {
+  const { summary, status, error, refresh } = useWallet();
+  const { items, hasMore, loadMore } = useWalletMovements({ limit: 20 });
+  const topup = useWalletTopup();
+  // topup.start({ amountMinor, buyer }) -> { id, presentation, url | embed }
+}
+```
+
+- `useWallet()` reads `client.me()`; `summary` is null while loading and
+  signed out. A store without a wallet leaves `summary` null and sets
+  `error` (`WalletError`, code `190103001`). Follows the session like
+  `useLoyalty()`.
+- `useWalletMovements({ limit, type, from, to })` loads the first page,
+  newest first; `loadMore()` appends the next, `refresh()` reloads.
+- `useWalletTopup()` wraps `client.startTopup`: `start(params)` resolves the
+  started top-up (also kept in `result`), `pending` is true meanwhile,
+  `error` keeps the last failure, `reset()` clears both. Each `start` uses a
+  new Idempotency-Key unless `params.idempotencyKey` is given. After the
+  payment page returns, call `client.topup(id)` and the wallet hook's
+  `refresh()`.
+- `useWalletClient()` returns the provider's client. All hooks throw outside
+  a `WalletProvider`.
 
 ## `NotificationsProvider`, `useInbox()`, `useTopics()` and `useMessageConsents()`
 

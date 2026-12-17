@@ -405,7 +405,7 @@ export function useWalletTopup(): UseWalletTopupResult {
     };
   }, []);
 
-  const start = useCallback(
+  const run = useCallback(
     async (params: StartTopupParams) => {
       const mine = ++seq.current;
       setState((s) => ({ ...s, pending: true, error: null }));
@@ -423,6 +423,22 @@ export function useWalletTopup(): UseWalletTopupResult {
       }
     },
     [client],
+  );
+
+  // The start in flight: a second `start` (a double tap) shares it, so one
+  // Idempotency-Key and one top-up.
+  const inFlight = useRef<Promise<TopupStart> | null>(null);
+
+  const start = useCallback(
+    (params: StartTopupParams): Promise<TopupStart> => {
+      if (inFlight.current) return inFlight.current;
+      const p = run(params).finally(() => {
+        if (inFlight.current === p) inFlight.current = null;
+      });
+      inFlight.current = p;
+      return p;
+    },
+    [run],
   );
 
   const reset = useCallback(() => {

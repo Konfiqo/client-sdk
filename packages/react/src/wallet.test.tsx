@@ -585,6 +585,34 @@ describe('useWalletTopup', () => {
     });
   });
 
+  it('start_while_in_flight_reuses_the_pending_request', async () => {
+    const client = fakeClient();
+    const d = deferred<typeof STARTED>();
+    client.startTopup.mockReturnValue(d.promise);
+    const { result } = renderHook(() => useWalletTopup(), {
+      wrapper: plain(client),
+    });
+    let a!: Promise<unknown>;
+    let b!: Promise<unknown>;
+    act(() => {
+      a = result.current.start({ amountMinor: 5000, buyer: BUYER });
+      b = result.current.start({ amountMinor: 5000, buyer: BUYER });
+    });
+    expect(a).toBe(b);
+    await act(async () => {
+      d.resolve(STARTED);
+      await a;
+    });
+    expect(client.startTopup).toHaveBeenCalledTimes(1);
+    expect(await b).toEqual(STARTED);
+    // Settled: the next start is a new request.
+    client.startTopup.mockResolvedValue({ ...STARTED, id: 't2' });
+    await act(async () => {
+      await result.current.start({ amountMinor: 5000, buyer: BUYER });
+    });
+    expect(client.startTopup).toHaveBeenCalledTimes(2);
+  });
+
   it('is pending while in flight', async () => {
     const client = fakeClient();
     const d = deferred<typeof STARTED>();

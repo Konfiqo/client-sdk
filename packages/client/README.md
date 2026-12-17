@@ -22,6 +22,7 @@ npm install @konfiqo/client
 | `@konfiqo/client/commerce`      | The Storefront API client (`createStorefrontClient`): catalog, carts, checkout, buyer order status and accounts, `StorefrontError`, models, money, cart-id storage.            |
 | `@konfiqo/client/identity`      | End-user sign-in against the customer identity service (`createIdentityClient`): code sign-in, sign-out, userinfo, account settings, `IdentityError`.                          |
 | `@konfiqo/client/loyalty`       | The signed-in customer's loyalty summary and point history through the app gateway (`createLoyaltyClient`), `LoyaltyError`.                                                    |
+| `@konfiqo/client/wallet`        | The signed-in customer's wallet through the app gateway (`createWalletClient`): balances, history, receipts and card top-ups, `WalletError`.                                   |
 | `@konfiqo/client/notifications` | Push device registration, topics, inbox and marketing consent through the app gateway, for guests and signed-in customers (`createNotificationsClient`), `NotificationsError`. |
 | `@konfiqo/client`               | `SDK_VERSION`, `DEFAULT_TIMEOUT_MS`, the base error `KonfiqoError`, the request core (`createTransport`) and the end-user session (`createSession`, DPoP, tokens).             |
 
@@ -1101,6 +1102,92 @@ while (page.nextCursor) {
   | `120103001` | `not_found`            | Loyalty is not set up for this store (`me()` answers `null`). |
   | `120105001` | `loyalty_unavailable`  | The loyalty service cannot answer for now.                    |
 
+## Wallet
+
+`@konfiqo/client/wallet` reads the signed-in customer's wallet from the app
+gateway and starts card top-ups. Every call is signed by the customer's
+`Session` (see above); there is no guest wallet, so without tokens a call
+throws `not_signed_in` and sends nothing. Money is integer minor units of
+`currency` (`TRY`).
+
+```ts
+import { createWalletClient, isWalletError } from '@konfiqo/client/wallet';
+
+const wallet = createWalletClient({ session }); // baseUrl: DEFAULT_GATEWAY_URL
+
+const me = await wallet.me();
+me.mainMinor; // spendable money
+me.bonusMinor; // bonus balance
+me.availableMinor; // main + bonus - held
+me.limits; // { topupMinMinor, topupMaxMinor, dailyTopupMaxMinor, maxBalanceMinor, presetAmountsMinor }
+
+const page = await wallet.movements({ limit: 20, type: 'topup' });
+const receipt = await wallet.movement(page.items[0].id);
+
+const top = await wallet.startTopup({
+  amountMinor: 5000,
+  buyer: {
+    name: 'Ada',
+    surname: 'Lovelace',
+    gsmNumber: '05321234567',
+    identityNumber: '10000000146',
+    email: 'ada@example.com',
+    address: 'Somewhere 1',
+    city: 'Istanbul',
+  },
+});
+// top.presentation === 'redirect' ? open top.url : render top.embed
+// after the provider returns the customer:
+const state = await wallet.topup(top.id); // state.state: pending | settled | failed | expired
+```
+
+- **`me()`** returns zeros for a customer without a wallet (none is created).
+  A store that has not enabled the wallet rejects with `wallet_not_enabled`
+  (`190103001`, `WALLET_NOT_ENABLED`).
+- **`movements({ limit?, cursor?, type?, from?, to? })`** returns
+  `{ items, nextCursor }`, newest first. `limit` is an integer from 1 to 50
+  (anything else rejects with a `TypeError` before a request); `from` and
+  `to` are RFC 3339 instants. **`movement(id)`** is one receipt: the item
+  plus `reference.kind`, `issuerName` and `tenantName`.
+- **`startTopup({ amountMinor, buyer, idempotencyKey? })`** sends the
+  `Idempotency-Key` header the service requires: yours (1 to 128 visible
+  ASCII characters) or a generated UUID. The SDK's own retry after a token
+  refresh reuses the key. To retry safely after a lost response, pass your
+  own key and repeat the call: the same key and body return the first
+  answer; the same key with another body is `idempotency_conflict`. The
+  buyer data goes to the payment provider and is not stored by the service.
+  `amountMinor` must be a positive integer (else `TypeError`) and within the
+  store's limits.
+- **Options and React Native** as for loyalty: `baseUrl`, `fetch`,
+  `timeoutMs`, `{ signal }` per call; use `createNativeSession` from
+  [`@konfiqo/react-native`](../react-native/README.md) in an app.
+- **Errors.** `WalletError` (`isWalletError`) with `key`, `code` and `status`,
+  coded like `LoyaltyError`; SDK keys are `network_error`, `timeout`,
+  `aborted`, `invalid_response`, `not_signed_in`, `http_error`. A 401 is
+  retried once after a token refresh. Wallet service codes:
+
+  | `code`      | `key`                      | When                                      |
+  | ----------- | -------------------------- | ----------------------------------------- |
+  | `190101001` | `invalid_amount`           | `amountMinor` missing or not positive.    |
+  | `190101002` | `amount_below_minimum`     | Below the store's minimum.                |
+  | `190101003` | `amount_above_maximum`     | Above the store's maximum.                |
+  | `190101004` | `idempotency_key_required` | No usable `Idempotency-Key`.              |
+  | `190101005` | `invalid_buyer`            | A buyer field is missing or malformed.    |
+  | `190101006` | `invalid_cursor`           | A `cursor` the service does not accept.   |
+  | `190101007` | `invalid_limit`            | `limit` outside 1 to 50.                  |
+  | `190103001` | `wallet_not_enabled`       | The store has no wallet.                  |
+  | `190103002` | `topup_not_found`          | No such top-up of this customer.          |
+  | `190103003` | `movement_not_found`       | No such movement of this customer.        |
+  | `190104001` | `idempotency_conflict`     | The key was used with another body.       |
+  | `190104002` | `topup_return_url_missing` | The store has no top-up return URL.       |
+  | `190105001` | `payments_unavailable`     | The payment provider cannot be reached.   |
+  | `190105002` | `tenant_unavailable`       | The store cannot be reached.              |
+  | `190106001` | `daily_topup_limit`        | The day's top-up limit would be exceeded. |
+  | `190106002` | `balance_limit`            | The maximum balance would be exceeded.    |
+
+  The gateway's own codes (`110102001` unauthorized, `110305001`
+  upstream unavailable, ...) are the ones listed under Loyalty.
+
 ## Notifications
 
 `@konfiqo/client/notifications` registers this app install as a push device
@@ -1224,7 +1311,7 @@ import {
 } from '@konfiqo/client';
 ```
 
-- `SDK_VERSION`: the version of this package (`'0.21.0'`).
+- `SDK_VERSION`: the version of this package (`'0.22.0'`).
 - `DEFAULT_TIMEOUT_MS`: the default per-request timeout, `15000`. The same
   binding is also exported by `@konfiqo/client/commerce`.
 - `KonfiqoError`: the base class of every error a client throws.

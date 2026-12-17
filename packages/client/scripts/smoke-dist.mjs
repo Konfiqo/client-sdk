@@ -13,7 +13,7 @@ const pkg = JSON.parse(
   readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
 );
 
-for (const [name, root, commerce, identity, loyalty, notifications] of [
+for (const [name, root, commerce, identity, loyalty, notifications, wallet] of [
   [
     'esm',
     await import('@konfiqo/client'),
@@ -21,6 +21,7 @@ for (const [name, root, commerce, identity, loyalty, notifications] of [
     await import('@konfiqo/client/identity'),
     await import('@konfiqo/client/loyalty'),
     await import('@konfiqo/client/notifications'),
+    await import('@konfiqo/client/wallet'),
   ],
   [
     'cjs',
@@ -29,6 +30,7 @@ for (const [name, root, commerce, identity, loyalty, notifications] of [
     require('@konfiqo/client/identity'),
     require('@konfiqo/client/loyalty'),
     require('@konfiqo/client/notifications'),
+    require('@konfiqo/client/wallet'),
   ],
 ]) {
   assert.equal(root.SDK_VERSION, pkg.version, `${name}: SDK_VERSION`);
@@ -156,6 +158,16 @@ for (const [name, root, commerce, identity, loyalty, notifications] of [
   const lerr = new loyalty.LoyaltyError('not_found', 404, 120103001, 'm');
   assert.ok(lerr instanceof root.KonfiqoError, `${name}: LoyaltyError base`);
 
+  // Wallet: one error base across entries, a client in plain Node.
+  assert.equal(typeof wallet.createWalletClient, 'function', `${name}: wallet`);
+  const werr = new wallet.WalletError(
+    'wallet_not_enabled',
+    404,
+    wallet.WALLET_NOT_ENABLED,
+    'm',
+  );
+  assert.ok(werr instanceof root.KonfiqoError, `${name}: WalletError base`);
+
   // Notifications: one error base across entries, a guest registration in
   // plain Node (client id header, secret stored).
   const nerr = new notifications.NotificationsError(
@@ -222,6 +234,8 @@ for (const entry of [
   'loyalty/index.cjs',
   'notifications/index.js',
   'notifications/index.cjs',
+  'wallet/index.js',
+  'wallet/index.cjs',
 ]) {
   assert.ok(files.includes(entry), `missing dist/${entry}`);
 }

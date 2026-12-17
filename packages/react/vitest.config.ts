@@ -24,6 +24,10 @@ export default defineConfig({
         find: /^@konfiqo\/client\/notifications$/,
         replacement: source('client/src/notifications/index.ts'),
       },
+      {
+        find: /^@konfiqo\/client\/wallet$/,
+        replacement: source('client/src/wallet/index.ts'),
+      },
     ],
   },
   test: {

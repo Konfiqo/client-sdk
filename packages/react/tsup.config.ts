@@ -17,5 +17,6 @@ export default defineConfig({
     '@konfiqo/client/commerce',
     '@konfiqo/client/loyalty',
     '@konfiqo/client/notifications',
+    '@konfiqo/client/wallet',
   ],
 });

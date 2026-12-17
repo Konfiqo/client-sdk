@@ -65,3 +65,17 @@ export type {
   UseTopicsResult,
   UseMessageConsentsResult,
 } from './notifications';
+export {
+  WalletProvider,
+  useWalletClient,
+  useWallet,
+  useWalletMovements,
+  useWalletTopup,
+} from './wallet';
+export type {
+  WalletProviderProps,
+  UseWalletResult,
+  UseWalletMovementsOptions,
+  UseWalletMovementsResult,
+  UseWalletTopupResult,
+} from './wallet';

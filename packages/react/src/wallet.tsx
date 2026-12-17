@@ -15,6 +15,7 @@ import {
   type WalletMovement,
   type WalletSummary,
   type StartTopupParams,
+  type Topup,
   type TopupStart,
 } from '@konfiqo/client/wallet';
 import { useOptionalSession } from './use-session';
@@ -365,45 +366,114 @@ export function useWalletMovements(
   };
 }
 
+/** Poll interval of {@link UseWalletTopupResult.watch}, milliseconds. */
+export const TOPUP_POLL_MS = 2_000;
+/** How long `watch` polls before it gives up, milliseconds. */
+export const TOPUP_WATCH_MS = 60_000;
+
+/** The service's final top-up states (`settled`, `failed`, `expired`). */
+function isTopupFinal(state: string): boolean {
+  return state === 'settled' || state === 'failed' || state === 'expired';
+}
+
+/** A failure that may pass on its own: no response, or a 5xx. */
+function isTransient(e: unknown): boolean {
+  if (isWalletError(e)) return e.status === 0 || e.status >= 500;
+  return true;
+}
+
 /** What {@link useWalletTopup} returns. */
 export interface UseWalletTopupResult {
   /**
    * Starts a card top-up and resolves the payment page to open (`url` or
    * `embed`); also kept in `result`. Rejects with the client's error, which
    * is also kept in `error`. The Idempotency-Key is generated per `start`
-   * unless given.
+   * unless given. A second call while one is in flight returns the same
+   * promise.
    */
   start(params: StartTopupParams): Promise<TopupStart>;
   /** The last successful start; null before one or after `reset()`. */
   result: TopupStart | null;
   /** A `start()` is in flight. */
   pending: boolean;
-  /** The last start's error; cleared by the next `start()` or `reset()`. */
+  /** The last start's or watch's error; cleared by the next `start()`, `watch()` or `reset()`. */
   error: Error | null;
-  /** Clears `result` and `error`. */
+  /**
+   * After the buyer returns from the payment page: reads `client.topup(id)`
+   * at once and then every 2 s for at most 60 s, until the top-up is
+   * `settled`, `failed` or `expired`. A 5xx or network failure does not stop
+   * it; a 4xx does (`watchStatus` `error`). It also stops on unmount,
+   * `reset()` and sign-out. Calling it again restarts it.
+   */
+  watch(id: string): void;
+  /** The latest top-up `watch` read; null before one. */
+  topup: Topup | null;
+  /**
+   * `idle` before `watch`; `watching` while polling; `done` once the top-up
+   * is final (read its `state`); `timedOut` after 60 s without a final
+   * state; `error` after a 4xx (see `error`).
+   */
+  watchStatus: 'idle' | 'watching' | 'done' | 'timedOut' | 'error';
+  /** Stops watching and clears `result`, `topup` and `error`. */
   reset(): void;
 }
 
+interface TopupState {
+  result: TopupStart | null;
+  pending: boolean;
+  error: Error | null;
+  topup: Topup | null;
+  watchStatus: UseWalletTopupResult['watchStatus'];
+}
+
+const IDLE: TopupState = {
+  result: null,
+  pending: false,
+  error: null,
+  topup: null,
+  watchStatus: 'idle',
+};
+
 /**
- * Starts a top-up (`client.startTopup`). After the customer returns from the
- * payment page, read `client.topup(id)` or refresh {@link useWallet}.
+ * Starts a top-up (`client.startTopup`) and watches it after the customer
+ * returns from the payment page. Follows the session like {@link useWallet}:
+ * on sign-out or another customer everything is cleared and polling stops.
  */
 export function useWalletTopup(): UseWalletTopupResult {
   const client = useWalletClient();
-  const [state, setState] = useState<{
-    result: TopupStart | null;
-    pending: boolean;
-    error: Error | null;
-  }>({ result: null, pending: false, error: null });
+  const [state, setState] = useState<TopupState>(IDLE);
   const alive = useRef(true);
   const seq = useRef(0);
+  const watchSeq = useRef(0);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const session = useOptionalSession();
+  const gate = session ? session.status : 'any';
+  const cid = session?.cid ?? null;
+
+  const stopWatch = useCallback(() => {
+    watchSeq.current++;
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+  }, []);
 
   useEffect(() => {
     alive.current = true;
     return () => {
       alive.current = false;
+      stopWatch();
     };
-  }, []);
+  }, [stopWatch]);
+
+  // Signed out, or another customer: nothing of the last one stays.
+  const lastCid = useRef(cid);
+  useEffect(() => {
+    if (gate === 'signedOut' || lastCid.current !== cid) {
+      seq.current++;
+      stopWatch();
+      setState(IDLE);
+    }
+    lastCid.current = cid;
+  }, [gate, cid, stopWatch]);
 
   const run = useCallback(
     async (params: StartTopupParams) => {
@@ -412,7 +482,7 @@ export function useWalletTopup(): UseWalletTopupResult {
       try {
         const result = await client.startTopup(params);
         if (alive.current && mine === seq.current) {
-          setState({ result, pending: false, error: null });
+          setState((s) => ({ ...s, result, pending: false, error: null }));
         }
         return result;
       } catch (e) {
@@ -441,10 +511,58 @@ export function useWalletTopup(): UseWalletTopupResult {
     [run],
   );
 
+  const watch = useCallback(
+    (id: string) => {
+      stopWatch();
+      const mine = watchSeq.current;
+      const startedAt = Date.now();
+      const current = () => alive.current && mine === watchSeq.current;
+      setState((s) => ({ ...s, error: null, watchStatus: 'watching' }));
+
+      const tick = async () => {
+        timer.current = null;
+        if (!current()) return;
+        if (Date.now() - startedAt >= TOPUP_WATCH_MS) {
+          setState((s) => ({ ...s, watchStatus: 'timedOut' }));
+          return;
+        }
+        try {
+          const topup = await client.topup(id);
+          if (!current()) return;
+          if (isTopupFinal(topup.state)) {
+            setState((s) => ({ ...s, topup, watchStatus: 'done' }));
+            return;
+          }
+          setState((s) => ({ ...s, topup }));
+        } catch (e) {
+          if (!current()) return;
+          if (isSignedOut(e)) {
+            stopWatch();
+            setState(IDLE);
+            return;
+          }
+          if (!isTransient(e)) {
+            setState((s) => ({
+              ...s,
+              error: toError(e),
+              watchStatus: 'error',
+            }));
+            return;
+          }
+        }
+        if (current())
+          timer.current = setTimeout(() => void tick(), TOPUP_POLL_MS);
+      };
+      void tick();
+    },
+    [client, stopWatch],
+  );
+
   const reset = useCallback(() => {
     seq.current++;
-    setState({ result: null, pending: false, error: null });
-  }, []);
+    stopWatch();
+    setState(IDLE);
+  }, [stopWatch]);
 
-  return { ...state, start, reset };
+  return { ...state, start, watch, reset };
 }

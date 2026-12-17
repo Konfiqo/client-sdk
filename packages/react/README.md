@@ -348,10 +348,18 @@ function Balance() {
   newest first; `loadMore()` appends the next, `refresh()` reloads.
 - `useWalletTopup()` wraps `client.startTopup`: `start(params)` resolves the
   started top-up (also kept in `result`), `pending` is true meanwhile,
-  `error` keeps the last failure, `reset()` clears both. Each `start` uses a
-  new Idempotency-Key unless `params.idempotencyKey` is given. After the
-  payment page returns, call `client.topup(id)` and the wallet hook's
-  `refresh()`.
+  `error` keeps the last failure, `reset()` clears everything. A second
+  `start` while one is in flight returns the same promise (one request, one
+  Idempotency-Key); each new start uses a new key unless
+  `params.idempotencyKey` is given.
+- `watch(id)` (call it when the buyer returns from the payment page) reads
+  `client.topup(id)` at once and then every 2 s for at most 60 s. `topup` is
+  the latest read; `watchStatus` is `idle`, `watching`, `done` (the state is
+  `settled`, `failed` or `expired`; read `topup.state`), `timedOut` (60 s
+  without a final state) or `error` (a 4xx, in `error`). A 5xx or network
+  failure does not stop it. Polling also stops on unmount, `reset()` and
+  sign-out, and sign-out or another customer clears `result`, `topup` and
+  `error`. Refresh `useWallet()` when `watchStatus` is `done`.
 - `useWalletClient()` returns the provider's client. All hooks throw outside
   a `WalletProvider`.
 

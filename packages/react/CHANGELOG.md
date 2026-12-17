@@ -4,8 +4,10 @@
 
 - `WalletProvider`, `useWalletClient`, `useWallet`, `useWalletMovements`
   (pages by cursor; `type`, `from`, `to` filters) and `useWalletTopup`
-  (`start`, `result`, `pending`, `error`, `reset`) for
-  `@konfiqo/client/wallet`.
+  (`start`, `watch`, `result`, `topup`, `watchStatus`, `pending`, `error`,
+  `reset`) for `@konfiqo/client/wallet`. `watch(id)` polls the top-up every
+  2 s for up to 60 s until `settled`, `failed` or `expired`; it stops on
+  unmount, `reset()` and sign-out.
 - Peer dependency `@konfiqo/client` `0.22.0`.
 
 ## 0.21.0

@@ -651,3 +651,169 @@ describe('useWalletTopup', () => {
     expect(result.current.error).toBeNull();
   });
 });
+
+describe('useWalletTopup watch', () => {
+  const topupOf = (state: string) => ({
+    id: 't1',
+    amountMinor: 5000,
+    state,
+    createdAt: '2026-12-01T00:00:00Z',
+    settledAt: null,
+  });
+  const tick = (ms: number) =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+
+  it('use_topup_polls_until_settled', async () => {
+    vi.useFakeTimers();
+    try {
+      const client = fakeClient();
+      client.topup
+        .mockResolvedValueOnce(topupOf('pending'))
+        .mockResolvedValueOnce(topupOf('pending'))
+        .mockResolvedValue(topupOf('settled'));
+      const { result } = renderHook(() => useWalletTopup(), {
+        wrapper: plain(client),
+      });
+      act(() => result.current.watch('t1'));
+      await tick(0);
+      expect(result.current.watchStatus).toBe('watching');
+      expect(result.current.topup?.state).toBe('pending');
+      await tick(2000);
+      expect(client.topup).toHaveBeenCalledTimes(2);
+      await tick(2000);
+      expect(client.topup).toHaveBeenCalledTimes(3);
+      expect(result.current.watchStatus).toBe('done');
+      expect(result.current.topup?.state).toBe('settled');
+      await tick(10000);
+      expect(client.topup).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each(['failed', 'expired'])('stops on %s', async (state) => {
+    vi.useFakeTimers();
+    try {
+      const client = fakeClient();
+      client.topup.mockResolvedValue(topupOf(state));
+      const { result } = renderHook(() => useWalletTopup(), {
+        wrapper: plain(client),
+      });
+      act(() => result.current.watch('t1'));
+      await tick(10000);
+      expect(client.topup).toHaveBeenCalledTimes(1);
+      expect(result.current.watchStatus).toBe('done');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('use_topup_stops_after_60s', async () => {
+    vi.useFakeTimers();
+    try {
+      const client = fakeClient();
+      client.topup.mockResolvedValue(topupOf('pending'));
+      const { result } = renderHook(() => useWalletTopup(), {
+        wrapper: plain(client),
+      });
+      act(() => result.current.watch('t1'));
+      await tick(59_000);
+      expect(result.current.watchStatus).toBe('watching');
+      await tick(1_000);
+      expect(result.current.watchStatus).toBe('timedOut');
+      const calls = client.topup.mock.calls.length;
+      expect(calls).toBe(30);
+      await tick(20_000);
+      expect(client.topup).toHaveBeenCalledTimes(calls);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a transient error does not stop it; a 4xx does', async () => {
+    vi.useFakeTimers();
+    try {
+      const client = fakeClient();
+      client.topup
+        .mockRejectedValueOnce(new WalletError('http_error', 503, 0, 'x'))
+        .mockRejectedValueOnce(new WalletError('network_error', 0, 0, 'x'))
+        .mockResolvedValueOnce(topupOf('pending'))
+        .mockRejectedValueOnce(
+          new WalletError('topup_not_found', 404, 190103002, 'x'),
+        );
+      const { result } = renderHook(() => useWalletTopup(), {
+        wrapper: plain(client),
+      });
+      act(() => result.current.watch('t1'));
+      await tick(0);
+      expect(result.current.watchStatus).toBe('watching');
+      await tick(4000);
+      expect(result.current.topup?.state).toBe('pending');
+      await tick(2000);
+      expect(result.current.watchStatus).toBe('error');
+      expect(result.current.error).toMatchObject({ code: 190103002 });
+      await tick(10000);
+      expect(client.topup).toHaveBeenCalledTimes(4);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('watch_stops_on_unmount', async () => {
+    vi.useFakeTimers();
+    try {
+      const client = fakeClient();
+      client.topup.mockResolvedValue(topupOf('pending'));
+      const { result, unmount } = renderHook(() => useWalletTopup(), {
+        wrapper: plain(client),
+      });
+      act(() => result.current.watch('t1'));
+      await tick(2000);
+      const calls = client.topup.mock.calls.length;
+      unmount();
+      await tick(20000);
+      expect(client.topup).toHaveBeenCalledTimes(calls);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('signing_out_clears_wallet_state', async () => {
+    vi.useFakeTimers();
+    try {
+      const client = fakeClient();
+      client.startTopup.mockResolvedValue(STARTED);
+      client.topup.mockResolvedValue(topupOf('pending'));
+      const { Wrapper, adapter } = sessionWrapper(client, {
+        sub: 's',
+        cid: 'c1',
+      });
+      const { result } = renderHook(
+        () => ({ topup: useWalletTopup(), session: useSession() }),
+        { wrapper: Wrapper },
+      );
+      await tick(0);
+      await act(async () => {
+        await result.current.topup.start({ amountMinor: 5000, buyer: BUYER });
+      });
+      act(() => result.current.topup.watch('t1'));
+      await tick(0);
+      expect(result.current.topup.topup).not.toBeNull();
+      adapter.current = null;
+      await act(async () => {
+        await result.current.session.refresh();
+      });
+      await tick(0);
+      expect(result.current.topup.result).toBeNull();
+      expect(result.current.topup.topup).toBeNull();
+      expect(result.current.topup.watchStatus).toBe('idle');
+      const calls = client.topup.mock.calls.length;
+      await tick(20000);
+      expect(client.topup).toHaveBeenCalledTimes(calls);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

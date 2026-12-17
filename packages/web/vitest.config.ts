@@ -22,6 +22,10 @@ export default defineConfig({
         replacement: source('client/src/loyalty/index.ts'),
       },
       {
+        find: /^@konfiqo\/client\/notifications$/,
+        replacement: source('client/src/notifications/index.ts'),
+      },
+      {
         find: /^@konfiqo\/client-react$/,
         replacement: source('react/src/index.ts'),
       },

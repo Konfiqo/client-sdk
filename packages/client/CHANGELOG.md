@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.21.0
+
+Push notifications through the app gateway.
+
+- New entry `@konfiqo/client/notifications`: `createNotificationsClient({
+session?, clientId, deviceStore, baseUrl?, fetch?, timeoutMs? })` with
+  `register`, `refresh`, `topics`, `setTopics`, `inbox`, `markRead`,
+  `consents` and `setConsents`.
+  - Guest calls (no session, or signed out) send `x-konfiqo-client` and no
+    `Authorization` or `DPoP`; signed-in calls send the session's DPoP
+    headers only and are never retried as a guest.
+  - `register` stores the device secret in `deviceStore`; every later call
+    sends it as `x-device-secret`.
+  - A `device_unknown` answer (404, `220102003`) clears the stored secret,
+    registers again once with the last known registration input and retries
+    the call once; without known input, or when that registration fails,
+    the `device_unknown` is surfaced. `refresh` takes an optional `platform`
+    (not sent) so a client that has not registered in this run can register
+    again.
+  - `consents()` and `setConsents()` reject `not_signed_in` for a guest
+    without a request.
+  - Inbox items carry `topic`: the topic key of a topic item, `null` for a
+    personal item (also `null` when the service does not send it).
+  - Errors are `NotificationsError` (`isNotificationsError`), coded like
+    `LoyaltyError`.
+
 ## 0.20.0
 
 Order detail through the account, the checkout `returnUrl`, and numeric

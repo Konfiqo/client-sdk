@@ -13,7 +13,7 @@ buyer order status and returns.
 - No browser-only code and no components that render markup: the payment
   form, the checkout challenge, store content, consent, analytics and ad
   pixels are in [`@konfiqo/web/react`](https://github.com/Konfiqo/client-sdk/tree/main/packages/web#readme).
-- No runtime dependencies. Peer dependencies: `@konfiqo/client` `0.20.0`
+- No runtime dependencies. Peer dependencies: `@konfiqo/client` `0.21.0`
   and `react` ≥ 18. Install the client yourself, so your code and this
   package share one copy (`isStorefrontError` also recognises errors from a
   second copy, but one copy keeps the bundle small and `instanceof` exact).
@@ -320,6 +320,63 @@ function History() {
   customer who was signed in stays `signedIn`.
 - `useLoyaltyClient()` returns the provider's client. All three hooks throw
   outside a `LoyaltyProvider`.
+
+## `NotificationsProvider`, `useInbox()`, `useTopics()` and `useMessageConsents()`
+
+```tsx
+import { createNotificationsClient } from '@konfiqo/client/notifications';
+
+const notifications = createNotificationsClient({
+  session,
+  clientId,
+  deviceStore,
+}); // create once
+
+<NotificationsProvider client={notifications}>
+  <App />
+</NotificationsProvider>;
+
+function Inbox() {
+  const { items, status, error, hasMore, loadMore, refresh, markRead } =
+    useInbox();
+  // …
+}
+
+function Topics() {
+  const { topics, status, setTopics } = useTopics();
+  // …
+}
+
+function MessagePreferences() {
+  const { consents, status, update } = useMessageConsents();
+  // update({ email: true, textVersion: 'v3' })
+}
+```
+
+- `useInbox()` and `useTopics()` work for guests and signed-in customers.
+  `status` is `loading` until the first read answers, `unregistered` when
+  the service does not know this device (register it with the client, then
+  call `refresh()`), and `ready` otherwise. Another failure sets `error` and
+  keeps the data.
+- `useInbox()` loads the first page; `loadMore()` appends the page before the
+  last item (a no-op without `hasMore`, while a `loadMore` is in flight, or
+  while the first page is read again). `markRead(id)` marks the item read
+  and shows it read. Under a `SessionProvider` it waits for the session, and
+  clears the list and reads again when the customer changes or signs out.
+- `useTopics()` reads the topics; `setTopics(keys)` makes the subscriptions
+  exactly `keys` and shows them (it rejects, keeping the topics, when the
+  service refuses).
+- `useMessageConsents()` follows the session like `useLoyalty()`: nothing is
+  read while signed out (`status` `signedOut`), and the consents are cleared
+  when the customer changes or signs out. `update(patch)` calls
+  `setConsents` and shows the state it answers.
+- After a sign-in or sign-out, call `client.refresh()` first (it links the
+  device to the customer, or unlinks it), then the hook's `refresh()`;
+  `useInbox()` re-reads by itself on a session change under a
+  `SessionProvider`, but personal items only appear once the device is
+  linked, so call its `refresh()` after `client.refresh()` resolves.
+- `useNotificationsClient()` returns the provider's client. All four hooks
+  throw outside a `NotificationsProvider`.
 
 ## `useOrder(orderId, token, { pollUntilFinal })`
 

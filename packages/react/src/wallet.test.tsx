@@ -761,6 +761,103 @@ describe('useWalletTopup watch', () => {
     }
   });
 
+  it('a_hung_read_still_times_out_at_60s', async () => {
+    vi.useFakeTimers();
+    try {
+      const client = fakeClient();
+      const hung = deferred<ReturnType<typeof topupOf>>();
+      client.topup.mockReturnValue(hung.promise);
+      const { result } = renderHook(() => useWalletTopup(), {
+        wrapper: plain(client),
+      });
+      act(() => result.current.watch('t1'));
+      await tick(59_000);
+      expect(result.current.watchStatus).toBe('watching');
+      await tick(1_000);
+      expect(result.current.watchStatus).toBe('timedOut');
+      await act(async () => {
+        hung.resolve(topupOf('settled'));
+      });
+      expect(result.current.watchStatus).toBe('timedOut');
+      expect(result.current.topup).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a_new_watch_clears_the_previous_topup', async () => {
+    vi.useFakeTimers();
+    try {
+      const client = fakeClient();
+      client.topup
+        .mockResolvedValueOnce(topupOf('pending'))
+        .mockReturnValue(new Promise(() => {}));
+      const { result } = renderHook(() => useWalletTopup(), {
+        wrapper: plain(client),
+      });
+      act(() => result.current.watch('t1'));
+      await tick(0);
+      expect(result.current.topup?.id).toBe('t1');
+      act(() => result.current.watch('t2'));
+      expect(result.current.topup).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('429_keeps_polling', async () => {
+    vi.useFakeTimers();
+    try {
+      const client = fakeClient();
+      client.topup
+        .mockRejectedValueOnce(new WalletError('rate_limited', 429, 1, 'x'))
+        .mockRejectedValueOnce(new WalletError('timeout', 408, 1, 'x'))
+        .mockResolvedValue(topupOf('settled'));
+      const { result } = renderHook(() => useWalletTopup(), {
+        wrapper: plain(client),
+      });
+      act(() => result.current.watch('t1'));
+      await tick(4000);
+      expect(result.current.watchStatus).toBe('done');
+      expect(client.topup).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a late answer after reset or a superseding watch is dropped', async () => {
+    vi.useFakeTimers();
+    try {
+      const client = fakeClient();
+      const first = deferred<ReturnType<typeof topupOf>>();
+      client.topup
+        .mockReturnValueOnce(first.promise)
+        .mockResolvedValue({ ...topupOf('pending'), id: 't2' });
+      const { result } = renderHook(() => useWalletTopup(), {
+        wrapper: plain(client),
+      });
+      act(() => result.current.watch('t1'));
+      act(() => result.current.watch('t2'));
+      await tick(0);
+      await act(async () => {
+        first.resolve(topupOf('settled'));
+      });
+      expect(result.current.topup?.id).toBe('t2');
+      expect(result.current.watchStatus).toBe('watching');
+      const late = deferred<ReturnType<typeof topupOf>>();
+      client.topup.mockReturnValue(late.promise);
+      await tick(2000);
+      act(() => result.current.reset());
+      await act(async () => {
+        late.resolve(topupOf('settled'));
+      });
+      expect(result.current.topup).toBeNull();
+      expect(result.current.watchStatus).toBe('idle');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('watch_stops_on_unmount', async () => {
     vi.useFakeTimers();
     try {

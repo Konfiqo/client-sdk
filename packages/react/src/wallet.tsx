@@ -376,9 +376,13 @@ function isTopupFinal(state: string): boolean {
   return state === 'settled' || state === 'failed' || state === 'expired';
 }
 
-/** A failure that may pass on its own: no response, or a 5xx. */
+/** A failure that may pass on its own: no response, a 5xx, 408 or 429. */
 function isTransient(e: unknown): boolean {
-  if (isWalletError(e)) return e.status === 0 || e.status >= 500;
+  if (isWalletError(e)) {
+    return (
+      e.status === 0 || e.status >= 500 || e.status === 408 || e.status === 429
+    );
+  }
   return true;
 }
 
@@ -446,6 +450,7 @@ export function useWalletTopup(): UseWalletTopupResult {
   const seq = useRef(0);
   const watchSeq = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const deadline = useRef<ReturnType<typeof setTimeout> | null>(null);
   const session = useOptionalSession();
   const gate = session ? session.status : 'any';
   const cid = session?.cid ?? null;
@@ -454,6 +459,8 @@ export function useWalletTopup(): UseWalletTopupResult {
     watchSeq.current++;
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
+    if (deadline.current) clearTimeout(deadline.current);
+    deadline.current = null;
   }, []);
 
   useEffect(() => {
@@ -515,21 +522,28 @@ export function useWalletTopup(): UseWalletTopupResult {
     (id: string) => {
       stopWatch();
       const mine = watchSeq.current;
-      const startedAt = Date.now();
       const current = () => alive.current && mine === watchSeq.current;
-      setState((s) => ({ ...s, error: null, watchStatus: 'watching' }));
+      setState((s) => ({
+        ...s,
+        topup: s.topup?.id === id ? s.topup : null,
+        error: null,
+        watchStatus: 'watching',
+      }));
+      // The limit does not wait for a read: a hung one is dropped.
+      deadline.current = setTimeout(() => {
+        if (!current()) return;
+        stopWatch();
+        setState((s) => ({ ...s, watchStatus: 'timedOut' }));
+      }, TOPUP_WATCH_MS);
 
       const tick = async () => {
         timer.current = null;
         if (!current()) return;
-        if (Date.now() - startedAt >= TOPUP_WATCH_MS) {
-          setState((s) => ({ ...s, watchStatus: 'timedOut' }));
-          return;
-        }
         try {
           const topup = await client.topup(id);
           if (!current()) return;
           if (isTopupFinal(topup.state)) {
+            stopWatch();
             setState((s) => ({ ...s, topup, watchStatus: 'done' }));
             return;
           }
@@ -542,6 +556,7 @@ export function useWalletTopup(): UseWalletTopupResult {
             return;
           }
           if (!isTransient(e)) {
+            stopWatch();
             setState((s) => ({
               ...s,
               error: toError(e),

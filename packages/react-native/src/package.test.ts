@@ -30,6 +30,14 @@ describe('exports', () => {
       expect(typeof mod[name], name).toBe('function');
     }
   });
+
+  it('./content exposes ContentBody and Spans', async () => {
+    const mod = (await import('./content')) as Record<string, unknown>;
+    expect(Object.keys(mod).sort()).toEqual(['ContentBody', 'Spans']);
+    for (const name of Object.keys(mod)) {
+      expect(typeof mod[name], name).toBe('function');
+    }
+  });
 });
 
 describe('package.json', () => {
@@ -51,24 +59,40 @@ describe('package.json', () => {
     ]);
   });
 
-  it('takes the client as an exact peer and the Expo modules as optional peers', () => {
+  it('takes the client as an exact peer and Expo and React Native as optional peers', () => {
     expect(pkg.peerDependencies).toEqual({
       '@konfiqo/client': '0.22.1',
       '@konfiqo/client-react': '0.22.1',
       'expo-crypto': '*',
+      'expo-image': '*',
       'expo-secure-store': '*',
+      react: '>=18',
+      'react-native': '*',
     });
     expect(pkg.peerDependenciesMeta).toEqual({
       '@konfiqo/client-react': { optional: true },
       'expo-crypto': { optional: true },
+      'expo-image': { optional: true },
       'expo-secure-store': { optional: true },
+      react: { optional: true },
+      'react-native': { optional: true },
     });
   });
 
-  it('exports exactly the root and package.json', () => {
+  it('exports exactly the root, ./content and package.json', () => {
     expect(Object.keys(pkg.exports ?? {}).sort()).toEqual([
       '.',
+      './content',
       './package.json',
     ]);
+  });
+
+  it('serves Metro the CommonJS ./content, where the optional expo-image require stays a plain require', () => {
+    const content = pkg.exports?.['./content'] as Record<string, unknown>;
+    expect(Object.keys(content)[0]).toBe('react-native');
+    expect(content['react-native']).toEqual({
+      types: './dist/content/index.d.cts',
+      default: './dist/content/index.cjs',
+    });
   });
 });

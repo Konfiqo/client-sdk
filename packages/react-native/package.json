@@ -1,7 +1,7 @@
 {
   "name": "@konfiqo/react-native",
   "version": "0.22.1",
-  "description": "Konfiqo client support for React Native and Expo: persistent DPoP-bound sessions with a pure-JS ES256 signer, secure token storage and a session adapter.",
+  "description": "Konfiqo client support for React Native and Expo: persistent DPoP-bound sessions with a pure-JS ES256 signer, secure token storage, a session adapter and a content body renderer.",
   "license": "MIT",
   "keywords": [
     "react-native",
@@ -37,6 +37,20 @@
         "default": "./dist/index.cjs"
       }
     },
+    "./content": {
+      "react-native": {
+        "types": "./dist/content/index.d.cts",
+        "default": "./dist/content/index.cjs"
+      },
+      "import": {
+        "types": "./dist/content/index.d.ts",
+        "default": "./dist/content/index.js"
+      },
+      "require": {
+        "types": "./dist/content/index.d.cts",
+        "default": "./dist/content/index.cjs"
+      }
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -56,9 +70,18 @@
     "@konfiqo/client": "0.22.1",
     "expo-crypto": "*",
     "expo-secure-store": "*",
-    "@konfiqo/client-react": "0.22.1"
+    "@konfiqo/client-react": "0.22.1",
+    "expo-image": "*",
+    "react": ">=18",
+    "react-native": "*"
   },
   "devDependencies": {
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@types/react": "^19.2.14",
+    "jsdom": "^26.1.0",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4",
     "@konfiqo/client": "0.22.1",
     "@konfiqo/client-react": "0.22.1"
   },
@@ -74,6 +97,15 @@
       "optional": true
     },
     "@konfiqo/client-react": {
+      "optional": true
+    },
+    "expo-image": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "react-native": {
       "optional": true
     }
   }

@@ -4,6 +4,8 @@ import type { Session } from '../session/session';
 import { type Call, json, mockFetch } from '../session/test-helpers';
 import {
   CONTENT_NOT_FOUND,
+  CONTENT_PREVIEW_INVALID,
+  CONTENT_PREVIEW_UNAVAILABLE,
   ContentError,
   createContentClient,
   isContentError,
@@ -185,15 +187,11 @@ describe('headers', () => {
     expect(content.previewToken()).toBe(TOKEN);
     await content.layout('home');
     expect(calls[0]!.headers['x-konfiqo-preview']).toBe(TOKEN);
-    // A preview read bypasses the platform's HTTP cache: a public answer
-    // stored for the same URL must not stand in for it.
-    expect(calls[0]!.cache).toBe('no-store');
 
     content.setPreviewToken(null);
     expect(content.previewToken()).toBeNull();
     await content.layout('home');
     expect(calls[1]!.headers['x-konfiqo-preview']).toBeUndefined();
-    expect(calls[1]!.cache).toBeUndefined();
   });
 
   it('setPreviewToken refuses anything but a non-empty string or null', () => {
@@ -360,33 +358,51 @@ describe('preview', () => {
     ]);
   });
 
-  it('a public answer to a preview read ends the preview (expired)', async () => {
-    const { content, calls } = setup(() => publicJson(LAYOUT));
+  it('preview_invalid (403) ends the preview (expired) and rejects', async () => {
+    let n = 0;
+    const { content, calls } = setup(() =>
+      n++ === 0
+        ? err(CONTENT_PREVIEW_INVALID, 'preview_invalid', 403)
+        : publicJson(LAYOUT),
+    );
     content.setPreviewToken(TOKEN);
     const seen: ContentPreviewChange[] = [];
     content.onPreviewChange((c) => seen.push(c));
-    // The service ignores an expired or unknown token and answers as public.
-    expect(await content.layout('home')).toEqual(LAYOUT);
+    await expect(content.layout('home')).rejects.toMatchObject({
+      name: 'ContentError',
+      key: 'preview_invalid',
+      code: 240302001,
+      status: 403,
+    });
     expect(content.previewToken()).toBeNull();
     expect(seen).toEqual([{ token: null, expired: true }]);
-    await content.layout('home');
+    // The next read is public.
+    expect(await content.layout('home')).toEqual(LAYOUT);
     expect(calls[1]!.headers['x-konfiqo-preview']).toBeUndefined();
   });
 
-  it('a preview answer keeps the preview', async () => {
-    const { content } = setup(() => previewJson(LAYOUT));
+  it('preview_unavailable (502) rejects with its code and keeps the token', async () => {
+    const { content } = setup(() =>
+      err(CONTENT_PREVIEW_UNAVAILABLE, 'preview_unavailable', 502),
+    );
     content.setPreviewToken(TOKEN);
     const listener = vi.fn();
     content.onPreviewChange(listener);
-    await content.layout('home');
+    const e = await content.layout('home').catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(ContentError);
+    expect(e).toMatchObject({
+      key: 'preview_unavailable',
+      code: 240305001,
+      status: 502,
+    });
     expect(content.previewToken()).toBe(TOKEN);
     expect(listener).not.toHaveBeenCalled();
   });
 
-  it('an answer without Cache-Control does not end the preview', async () => {
-    const { content } = setup(() => json(LAYOUT));
+  it('a public-looking answer no longer ends the preview', async () => {
+    const { content } = setup(() => publicJson(LAYOUT));
     content.setPreviewToken(TOKEN);
-    await content.layout('home');
+    expect(await content.layout('home')).toEqual(LAYOUT);
     expect(content.previewToken()).toBe(TOKEN);
   });
 
@@ -404,13 +420,13 @@ describe('preview', () => {
     const gate = new Promise<void>((r) => (release = r));
     const { content } = setup(async () => {
       await gate;
-      return publicJson(LAYOUT);
+      return err(CONTENT_PREVIEW_INVALID, 'preview_invalid', 403);
     });
     content.setPreviewToken(TOKEN);
     const pending = content.layout('home');
     content.setPreviewToken('q'.repeat(43));
     release();
-    await pending;
+    await expect(pending).rejects.toMatchObject({ key: 'preview_invalid' });
     expect(content.previewToken()).toBe('q'.repeat(43));
   });
 });

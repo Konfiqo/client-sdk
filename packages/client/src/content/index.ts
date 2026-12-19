@@ -16,6 +16,8 @@ export type {
 export {
   CONTENT_INVALID_QUERY,
   CONTENT_NOT_FOUND,
+  CONTENT_PREVIEW_INVALID,
+  CONTENT_PREVIEW_UNAVAILABLE,
   ContentError,
   isContentError,
 } from './errors';

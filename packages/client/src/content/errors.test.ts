@@ -4,6 +4,8 @@ import { KonfiqoError } from '../errors';
 import {
   CONTENT_INVALID_QUERY,
   CONTENT_NOT_FOUND,
+  CONTENT_PREVIEW_INVALID,
+  CONTENT_PREVIEW_UNAVAILABLE,
   ContentError,
   isContentError,
 } from './index';
@@ -23,6 +25,8 @@ describe('ContentError', () => {
   it('pins the content service codes of the pool', () => {
     expect(CONTENT_NOT_FOUND).toBe(240103001);
     expect(CONTENT_INVALID_QUERY).toBe(240101001);
+    expect(CONTENT_PREVIEW_INVALID).toBe(240302001);
+    expect(CONTENT_PREVIEW_UNAVAILABLE).toBe(240305001);
   });
 
   it('a 0 code takes the SDK code of the key', () => {

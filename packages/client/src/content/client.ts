@@ -1,10 +1,11 @@
-import {
-  createTransport,
-  DEFAULT_TIMEOUT_MS,
-  type TransportFlags,
-} from '../transport';
+import { createTransport, DEFAULT_TIMEOUT_MS } from '../transport';
 import type { Session } from '../session/session';
-import { ContentError, contentErrors, isContentError } from './errors';
+import {
+  CONTENT_PREVIEW_INVALID,
+  ContentError,
+  contentErrors,
+  isContentError,
+} from './errors';
 import type {
   BannerSlot,
   ContentLocale,
@@ -73,7 +74,8 @@ export interface ContentPreviewChange {
   token: string | null;
   /**
    * `true` when the client ended the preview itself because the service
-   * no longer accepted the token (see {@link ContentClient.setPreviewToken});
+   * refused the token with `preview_invalid` (see
+   * {@link ContentClient.setPreviewToken});
    * `false` for a change made through `setPreviewToken`.
    */
   expired: boolean;
@@ -127,16 +129,18 @@ export interface ContentClient {
   ): Promise<BannerSlot | null>;
   /**
    * Starts (a token) or ends (`null`) a preview. While a token is set every
-   * read sends it as `x-konfiqo-preview` and bypasses the platform's HTTP
-   * cache (`cache: 'no-store'`), and the service answers drafts and
-   * scheduled items too.
+   * read sends it as `x-konfiqo-preview`, and the service answers drafts and
+   * scheduled items too. Its answers carry `Vary: x-konfiqo-preview`, so the
+   * platform's HTTP cache keeps preview and public answers apart.
    *
-   * The service does not refuse an expired or unknown token: it ignores it
-   * and answers as public, with a cacheable `Cache-Control` (a preview
-   * answer is `no-store`). When a read sent with the current token gets
-   * such an answer, the client clears the token and tells the
-   * {@link onPreviewChange} listeners with `expired: true`; that read
-   * resolves the public answer.
+   * An expired, revoked or unknown token is refused with 403
+   * `preview_invalid` (`CONTENT_PREVIEW_INVALID`). The client then
+   * clears the token, tells the {@link onPreviewChange} listeners with
+   * `expired: true`, and the read rejects with that `ContentError`; read
+   * again for the public answer (the React hooks do so on their own). A
+   * preview read the service could not finish rejects with 502
+   * `preview_unavailable` (`CONTENT_PREVIEW_UNAVAILABLE`) and keeps the
+   * token.
    *
    * @throws TypeError when `token` is neither a non-empty string nor `null`
    */
@@ -152,12 +156,6 @@ export interface ContentClient {
 
 function nonEmpty(v: unknown): v is string {
   return typeof v === 'string' && v.trim() !== '';
-}
-
-/** Whether an answer was served as public (cacheable), not as a preview. */
-function isPublicAnswer(headers: Headers): boolean {
-  const cc = headers.get('cache-control');
-  return cc !== null && !/(^|[\s,])no-store([\s,]|$)/i.test(cc);
 }
 
 /**
@@ -215,24 +213,21 @@ export function createContentClient(
     if (token === null) {
       return transport.request<T>('GET', () => path, undefined, opts);
     }
-    let ignored = false;
-    const flags: TransportFlags = {
-      noStore: true,
-      onHeaders: (h) => {
-        ignored = isPublicAnswer(h);
-      },
-    };
-    const value = await transport.request<T>(
-      'GET',
-      () => path,
-      undefined,
-      opts,
-      { [PREVIEW_HEADER]: token },
-      flags,
-    );
-    // Only the token this read carried: a newer one is left alone.
-    if (ignored && preview === token) changePreview(null, true);
-    return value;
+    try {
+      return await transport.request<T>('GET', () => path, undefined, opts, {
+        [PREVIEW_HEADER]: token,
+      });
+    } catch (e) {
+      // Only the token this read carried: a newer one is left alone.
+      if (
+        isContentError(e) &&
+        e.code === CONTENT_PREVIEW_INVALID &&
+        preview === token
+      ) {
+        changePreview(null, true);
+      }
+      throw e;
+    }
   }
 
   /** A keyed read: a 404 resolves `null`. */

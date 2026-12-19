@@ -19,11 +19,10 @@ export type ContentClientErrorKey =
  * An SDK key, or the `key` of the gateway's or the content service's error
  * body. Keys the content service answers: `invalid_query` (400),
  * `content_not_found` and `not_found` (404; the keyed reads resolve `null`
- * instead), `method_not_allowed` (405). The gateway answers its own keys,
- * for example `upstream_unavailable` (502, or 503 when content is not set
- * up) when the content service cannot
- * be reached or fails (a preview read it could not finish included) and
- * `rate_limited` (429).
+ * instead), `method_not_allowed` (405), `preview_invalid` (403) and
+ * `preview_unavailable` (502). The gateway answers its own keys, for example
+ * `upstream_unavailable` (502, or 503 when content is not set up) when the
+ * content service cannot be reached, and `rate_limited` (429).
  */
 export type ContentErrorKey = ContentClientErrorKey | (string & {});
 
@@ -39,6 +38,19 @@ export const CONTENT_NOT_FOUND = 240103001;
  * (for example a cursor from another list).
  */
 export const CONTENT_INVALID_QUERY = 240101001;
+
+/**
+ * `preview_invalid` (403): the `x-konfiqo-preview` token is expired, revoked
+ * or unknown. The client clears its preview token when it sees this (see
+ * `ContentClient.setPreviewToken`).
+ */
+export const CONTENT_PREVIEW_INVALID = 240302001;
+
+/**
+ * `preview_unavailable` (502): a preview read with a valid token could not
+ * read the store live in time. The preview stays; try again.
+ */
+export const CONTENT_PREVIEW_UNAVAILABLE = 240305001;
 
 /**
  * Marks every {@link ContentError}. A global (`Symbol.for`) symbol, so an

@@ -29,13 +29,6 @@ export interface TransportFlags {
    * `application/x-www-form-urlencoded` instead of JSON.
    */
   form?: boolean;
-  /**
-   * Sends the request with `cache: 'no-store'`, so the platform's HTTP
-   * cache neither answers it nor stores the answer.
-   */
-  noStore?: boolean;
-  /** Called with the headers of a 2xx answer. */
-  onHeaders?: (headers: Headers) => void;
 }
 
 /**
@@ -217,7 +210,6 @@ export function createTransport(options: TransportOptions): Transport {
     if (callOptions?.cookie) headers.cookie = callOptions.cookie;
     const init: RequestInit = { method, headers };
     if (flags.credentials) init.credentials = 'include';
-    if (flags.noStore) init.cache = 'no-store';
     if (body !== undefined && flags.form) {
       headers['content-type'] = 'application/x-www-form-urlencoded';
       init.body = new URLSearchParams(
@@ -272,7 +264,6 @@ export function createTransport(options: TransportOptions): Transport {
         return { retry: errors.response(res.status, parsed, res.headers) };
       }
       if (!res.ok) throw errors.response(res.status, parsed, res.headers);
-      flags.onHeaders?.(res.headers);
       if (!isJson && flags.emptyOk && text === '') {
         return { value: undefined as T };
       }

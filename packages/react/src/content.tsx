@@ -5,21 +5,24 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
-import type {
-  BannerSlot,
-  ContentClient,
-  ContentPostsParams,
-  Layout,
-  Page,
-  Post,
-  PostList,
-  Story,
+import {
+  CONTENT_PREVIEW_INVALID,
+  isContentError,
+  type BannerSlot,
+  type ContentClient,
+  type ContentPostsParams,
+  type Layout,
+  type Page,
+  type Post,
+  type PostList,
+  type Story,
 } from '@konfiqo/client/content';
 
 /** Props of {@link ContentProvider}. */
@@ -34,11 +37,15 @@ interface ContentContextValue {
   client: ContentClient;
   /** The client's preview token. */
   token: string | null;
-  /** The last preview ended because the service no longer accepted it. */
+  /** The last preview ended because the service refused its token. */
   expired: boolean;
 }
 
 const ContentContext = createContext<ContentContextValue | null>(null);
+
+/** `useLayoutEffect` where there is a DOM or React Native, else `useEffect` (SSR). */
+const useSubscribeEffect =
+  typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
 /**
  * Makes a content client available to the content hooks and follows its
@@ -53,7 +60,9 @@ export function ContentProvider({ client, children }: ContentProviderProps) {
   const snapshot = useCallback(() => client.previewToken(), [client]);
   const token = useSyncExternalStore(subscribe, snapshot, snapshot);
   const [ended, setEnded] = useState(false);
-  useEffect(
+  // Subscribed in the layout phase, before the read hooks below start their
+  // reads in their effects, so an expiry seen by the first read is not missed.
+  useSubscribeEffect(
     () => client.onPreviewChange((change) => setEnded(change.expired)),
     [client],
   );
@@ -115,7 +124,9 @@ function toError(e: unknown): Error {
  * or the preview token change, and on `refresh`. Each read has its own
  * AbortSignal, aborted when it is superseded or the component unmounts, so a
  * stale answer never replaces a newer one. Other arguments drop the shown
- * data; a preview change or refresh keeps it while reading.
+ * data; a preview change or refresh keeps it while reading. A read refused
+ * with `preview_invalid` sets no error: the client ended the preview, and the
+ * token change reads again as public.
  */
 function useContentRead<T>(
   hook: string,
@@ -149,6 +160,9 @@ function useContentRead<T>(
       },
       (e: unknown) => {
         if (controller.signal.aborted) return;
+        // The client has cleared the refused token: the token change reads
+        // again (as public), so this is not shown as an error.
+        if (isContentError(e) && e.code === CONTENT_PREVIEW_INVALID) return;
         setState((s) => ({
           args,
           data: s.args === args ? s.data : null,
@@ -235,9 +249,9 @@ export interface UsePreviewResult {
   /** The preview token, or `null`. */
   token: string | null;
   /**
-   * The last preview ended because the service no longer accepted its
-   * token (it expired or was revoked), not through `exit()`. Reset by
-   * `enter`.
+   * The last preview ended because the service refused its token
+   * (`preview_invalid`: it expired or was revoked), not through `exit()`.
+   * Reset by `enter`.
    */
   expired: boolean;
   /**

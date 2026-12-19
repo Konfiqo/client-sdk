@@ -3,6 +3,8 @@ import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import {
   CONTENT_NOT_FOUND,
+  CONTENT_PREVIEW_INVALID,
+  CONTENT_PREVIEW_UNAVAILABLE,
   ContentError,
   type ContentClient,
   type ContentPreviewChange,
@@ -84,7 +86,7 @@ function fakeClient() {
         listeners.delete(l);
       };
     },
-    /** As the client does when the service ignored the token. */
+    /** As the client does when the service refuses the token (403). */
     expire() {
       token = null;
       emit(true);
@@ -309,6 +311,66 @@ describe('preview', () => {
     // Entering again clears `expired`.
     act(() => result.current.preview.enter(TOKEN));
     expect(result.current.preview.expired).toBe(false);
+  });
+
+  it('preview_invalid (403) ends the preview and refetches as public, without an error', async () => {
+    const client = fakeClient();
+    client.layout.mockImplementation(async () => {
+      if (client.previewToken() === null) return LAYOUT;
+      // As the real client does on 403 preview_invalid: clear, then reject.
+      client.expire();
+      throw new ContentError(
+        'preview_invalid',
+        403,
+        CONTENT_PREVIEW_INVALID,
+        'HTTP 403',
+      );
+    });
+    client.setPreviewToken(TOKEN);
+    const statuses: string[] = [];
+    const { result } = renderHook(
+      () => {
+        const r = { layout: useLayout('home'), preview: usePreview() };
+        statuses.push(r.layout.status);
+        return r;
+      },
+      { wrapper: wrapper(client) },
+    );
+    await waitFor(() => expect(result.current.layout.data).toEqual(LAYOUT));
+    expect(result.current.layout).toMatchObject({
+      status: 'ready',
+      error: null,
+    });
+    expect(result.current.preview).toMatchObject({
+      active: false,
+      token: null,
+      expired: true,
+    });
+    expect(client.layout).toHaveBeenCalledTimes(2);
+    expect(statuses).not.toContain('error');
+  });
+
+  it('preview_unavailable (502) is an error and keeps the preview', async () => {
+    const client = fakeClient();
+    const e = new ContentError(
+      'preview_unavailable',
+      502,
+      CONTENT_PREVIEW_UNAVAILABLE,
+      'HTTP 502',
+    );
+    client.layout.mockRejectedValue(e);
+    client.setPreviewToken(TOKEN);
+    const { result } = renderHook(
+      () => ({ layout: useLayout('home'), preview: usePreview() }),
+      { wrapper: wrapper(client) },
+    );
+    await waitFor(() => expect(result.current.layout.status).toBe('error'));
+    expect(result.current.layout.error).toBe(e);
+    expect(result.current.preview).toMatchObject({
+      active: true,
+      token: TOKEN,
+    });
+    expect(client.layout).toHaveBeenCalledTimes(1);
   });
 
   it('picks up a token set between render and subscription', async () => {

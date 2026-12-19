@@ -79,3 +79,19 @@ export type {
   UseWalletMovementsResult,
   UseWalletTopupResult,
 } from './wallet';
+export {
+  ContentProvider,
+  useContentClient,
+  useLayout,
+  usePosts,
+  usePost,
+  usePage,
+  useStories,
+  useBannerSlot,
+  usePreview,
+} from './content';
+export type {
+  ContentProviderProps,
+  UseContentResult,
+  UsePreviewResult,
+} from './content';

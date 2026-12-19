@@ -79,6 +79,16 @@
         "default": "./dist/wallet/index.cjs"
       }
     },
+    "./content": {
+      "import": {
+        "types": "./dist/content/index.d.ts",
+        "default": "./dist/content/index.js"
+      },
+      "require": {
+        "types": "./dist/content/index.d.cts",
+        "default": "./dist/content/index.cjs"
+      }
+    },
     "./notifications": {
       "import": {
         "types": "./dist/notifications/index.d.ts",

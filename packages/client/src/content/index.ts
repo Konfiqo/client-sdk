@@ -1,0 +1,37 @@
+// @konfiqo/client/content: a club's content (layouts, posts, pages, stories
+// and banner slots) through the app gateway, for guests and signed-in
+// customers, with preview of drafts by token.
+export {
+  CONTENT_POSTS_MAX_LIMIT,
+  DEFAULT_GATEWAY_URL,
+  createContentClient,
+} from './client';
+export type {
+  ContentCallOptions,
+  ContentClient,
+  ContentClientOptions,
+  ContentPostsParams,
+  ContentPreviewChange,
+} from './client';
+export {
+  CONTENT_INVALID_QUERY,
+  CONTENT_NOT_FOUND,
+  ContentError,
+  isContentError,
+} from './errors';
+export type { ContentClientErrorKey, ContentErrorKey } from './errors';
+export type {
+  Banner,
+  BannerSlot,
+  Block,
+  ContentLocale,
+  Layout,
+  LayoutBlock,
+  Media,
+  Page,
+  Post,
+  PostList,
+  PostSummary,
+  Span,
+  Story,
+} from './types';

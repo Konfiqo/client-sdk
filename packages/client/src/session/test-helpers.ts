@@ -52,6 +52,8 @@ export interface Call {
   method: string;
   headers: Record<string, string>;
   body: string | undefined;
+  /** The request's `cache` mode, when one was set. */
+  cache?: RequestCache;
 }
 
 /** A `fetch` that records calls and answers with `handler`. */
@@ -66,6 +68,7 @@ export function mockFetch(
       headers: { ...(init?.headers as Record<string, string>) },
       body: typeof init?.body === 'string' ? init.body : undefined,
     };
+    if (init?.cache !== undefined) call.cache = init.cache;
     calls.push(call);
     return handler(call);
   };

@@ -15,6 +15,7 @@ export default defineConfig({
     '@konfiqo/client/loyalty',
     '@konfiqo/client/notifications',
     '@konfiqo/client/wallet',
+    '@konfiqo/client/content',
     '@konfiqo/client/identity',
     '@konfiqo/client-react',
     'expo-crypto',

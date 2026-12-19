@@ -8,6 +8,7 @@ export default defineConfig({
     'loyalty/index': 'src/loyalty/index.ts',
     'notifications/index': 'src/notifications/index.ts',
     'wallet/index': 'src/wallet/index.ts',
+    'content/index': 'src/content/index.ts',
   },
   format: ['esm', 'cjs'],
   dts: true,

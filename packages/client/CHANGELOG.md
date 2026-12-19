@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.23.0
+
+An app's published content through the app gateway.
+
+- New entry `@konfiqo/client/content`: `createContentClient({ clientId,
+session?, locale?, baseUrl?, fetch?, timeoutMs? })` with `layout`, `posts`,
+  `post`, `page`, `stories` and `bannerSlot`. Keyed reads resolve `null`
+  for `content_not_found`; `posts` pages by `nextCursor`.
+  - Every call sends `x-konfiqo-client`; with a signed-in session also its
+    DPoP headers. When the session can no longer refresh
+    (`session_expired`), the read is sent again once as a guest.
+  - Preview: `setPreviewToken`, `previewToken` and `onPreviewChange`. A
+    token refused with `preview_invalid` (`240302001`) is cleared and the
+    listeners get `{ token: null, expired: true }`; `preview_unavailable`
+    (`240305001`) keeps it.
+  - Errors are `ContentError` (`isContentError`): `CONTENT_NOT_FOUND`
+    `240103001`, `CONTENT_INVALID_QUERY` `240101001`,
+    `CONTENT_PREVIEW_INVALID`, `CONTENT_PREVIEW_UNAVAILABLE`.
+  - Types of the content JSON: `Layout`, `LayoutBlock`, `Post`,
+    `PostSummary`, `PostList`, `Page`, `Story`, `BannerSlot`, `Banner`,
+    `Block`, `Span`, `Media`.
+
 ## 0.22.1
 
 No code changes. `@konfiqo/web` 0.22.1 fixes the Turnstile widget on a quick

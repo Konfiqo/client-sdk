@@ -8,10 +8,11 @@ npm install @konfiqo/react-native @konfiqo/client @konfiqo/client-react
 npx expo install expo-crypto expo-secure-store
 ```
 
-Peer dependencies: `@konfiqo/client` `0.22.1` (exact), `expo-crypto` and
-`expo-secure-store`; `@konfiqo/client-react` `0.22.1` is optional (types of
+Peer dependencies: `@konfiqo/client` `0.23.0` (exact), `expo-crypto` and
+`expo-secure-store`; `@konfiqo/client-react` `0.23.0` is optional (types of
 `nativeSessionAdapter` only). No side effects on import, no global
-polyfills.
+polyfills. For `@konfiqo/react-native/content` also `react` and
+`react-native`, and optionally `expo-image` (see [Content body](#content-body)).
 
 ```tsx
 import { useEffect, useState } from 'react';
@@ -79,6 +80,57 @@ the code check). Call `useSession().refresh()` afterwards.
 - `nativeSessionAdapter(identity, session)`: the `SessionProvider` adapter.
   `whoami` is `null` when signed out; a network error throws, so the
   provider retries instead of signing the user out.
+
+## Content body
+
+`@konfiqo/react-native/content` renders a post's or page's `body` (`Block[]`
+from `@konfiqo/client/content`) with React Native components.
+
+```tsx
+import { Linking } from 'react-native';
+import { usePost } from '@konfiqo/client-react';
+import { ContentBody } from '@konfiqo/react-native/content';
+
+function Article({ slug }: { slug: string }) {
+  const { data: post } = usePost(slug);
+  if (!post) return null;
+  return (
+    <ContentBody
+      blocks={post.body}
+      onLink={(url) => void Linking.openURL(url)} // or route in app
+      components={{ embeds: { 'commerce.product': ProductCard } }}
+    />
+  );
+}
+```
+
+- `ContentBody({ blocks, components?, onLink? })`: paragraphs, headings
+  (`accessibilityRole="header"`), lists, quotes, images (`alt` as
+  `accessibilityLabel`, caption below), videos, dividers and embeds.
+- **Images** use `expo-image` when the app has it, otherwise the React
+  Native `Image`; no native dependency is added. `expo-image` is loaded by a
+  `require` inside `try`, which Metro treats as optional
+  (`allowOptionalDependencies`, on in the React Native and Expo defaults);
+  the `react-native` export condition gives Metro the CommonJS build, where
+  that `require` stays as written.
+- **Links and videos** only call `onLink(url)`; `ContentBody` never opens a
+  URL. A video renders a tap-to-play poster that hands the uploaded video's
+  media URL, or its YouTube or Vimeo URL, to `onLink`: your app picks the
+  player. Without `onLink`, links are plain styled text and the poster does
+  nothing. `onLink` receives link spans with any scheme except
+  `javascript`, `data`, `vbscript`, `file`, `blob`, `about`, `intent`,
+  `content`, `ws`, `wss`, `ftp` and `view-source` (so `http`, `https`,
+  `mailto`, `tel` and app schemes: route your own scheme in app), uploaded
+  videos as http(s) only, and video URLs as https on the YouTube and Vimeo
+  hosts only. A refused URL renders as plain text or a poster that is not
+  pressable.
+- **Overrides.** `components` replaces any block's component:
+  `paragraph`, `heading`, `list`, `quote`, `image`, `video`, `divider`
+  (each gets `{ block, onLink }`), and `embeds`, components by embed name
+  (each gets `{ name, props, onLink }`). An embed whose name has no
+  component, and a block type this version does not know, render nothing.
+  `Spans` renders a block's spans (bold, italic, links) for your own
+  components. Styling is minimal; restyle through overrides.
 
 ## Storage and security
 

@@ -13,7 +13,7 @@ buyer order status and returns.
 - No browser-only code and no components that render markup: the payment
   form, the checkout challenge, store content, consent, analytics and ad
   pixels are in [`@konfiqo/web/react`](https://github.com/Konfiqo/client-sdk/tree/main/packages/web#readme).
-- No runtime dependencies. Peer dependencies: `@konfiqo/client` `0.22.1`
+- No runtime dependencies. Peer dependencies: `@konfiqo/client` `0.23.0`
   and `react` ≥ 18. Install the client yourself, so your code and this
   package share one copy (`isStorefrontError` also recognises errors from a
   second copy, but one copy keeps the bundle small and `instanceof` exact).
@@ -419,6 +419,38 @@ function MessagePreferences() {
   linked, so call its `refresh()` after `client.refresh()` resolves.
 - `useNotificationsClient()` returns the provider's client. All four hooks
   throw outside a `NotificationsProvider`.
+
+## `ContentProvider`, the content hooks and `usePreview()`
+
+```tsx
+import { createContentClient } from '@konfiqo/client/content';
+
+const content = createContentClient({ clientId, session }); // create once
+
+<ContentProvider client={content}>
+  <App />
+</ContentProvider>;
+
+function News() {
+  const { data, status, error, refresh } = usePosts({ tag: 'news' });
+  const preview = usePreview(); // { active, token, expired, enter, exit }
+}
+```
+
+- `useLayout(key)`, `usePosts(params)`, `usePost(slug)`, `usePage(key)`,
+  `useStories()` and `useBannerSlot(key)` read the client and return
+  `{ data, status, error, refresh }`. `data` is `null` while the first read
+  loads and when there is nothing with that key; `status` is `loading`,
+  `ready` or `error`. New arguments drop the shown data; `refresh()` and a
+  preview change keep it while reading again. `usePosts` compares its
+  params by value.
+- `usePreview()`: `enter(token)` starts a preview (from a preview link) and
+  `exit()` ends it; every content hook reads again on either. When the
+  service refuses the token (`preview_invalid`), the client ends the
+  preview, `expired` turns `true` (until the next `enter`) and the hooks
+  read again as public without showing an error.
+- `useContentClient()` returns the provider's client. All hooks throw
+  outside a `ContentProvider`.
 
 ## `useOrder(orderId, token, { pollUntilFinal })`
 

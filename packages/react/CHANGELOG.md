@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.23.0
+
+- `ContentProvider`, `useContentClient`, `useLayout`, `usePosts`,
+  `usePost`, `usePage`, `useStories` and `useBannerSlot` (`{ data, status,
+error, refresh }`) for `@konfiqo/client/content`. A preview change reads
+  every hook again.
+- `usePreview()` (`active`, `token`, `expired`, `enter`, `exit`).
+  `expired` is `true` when the service refused the token
+  (`preview_invalid`) and the client ended the preview; the hooks then read
+  again as public without showing an error. Reads of a signed-in session
+  that can no longer refresh fall back to a guest read (in the client).
+- Peer dependency `@konfiqo/client` `0.23.0`.
+
 ## 0.22.1
 
 No code changes. Peer dependency `@konfiqo/client` `0.22.1`.

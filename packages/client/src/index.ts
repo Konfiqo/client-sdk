@@ -1,5 +1,5 @@
 /** Version of the `@konfiqo/client` package. */
-export const SDK_VERSION = '0.22.1';
+export const SDK_VERSION = '0.23.0';
 
 export { KonfiqoError } from './errors';
 export {

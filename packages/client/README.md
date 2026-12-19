@@ -17,14 +17,15 @@ npm install @konfiqo/client
 
 ## Entries
 
-| Entry                           | What it is                                                                                                                                                                     |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `@konfiqo/client/commerce`      | The Storefront API client (`createStorefrontClient`): catalog, carts, checkout, buyer order status and accounts, `StorefrontError`, models, money, cart-id storage.            |
-| `@konfiqo/client/identity`      | End-user sign-in against the customer identity service (`createIdentityClient`): code sign-in, sign-out, userinfo, account settings, `IdentityError`.                          |
-| `@konfiqo/client/loyalty`       | The signed-in customer's loyalty summary and point history through the app gateway (`createLoyaltyClient`), `LoyaltyError`.                                                    |
-| `@konfiqo/client/wallet`        | The signed-in customer's wallet through the app gateway (`createWalletClient`): balances, history, receipts and card top-ups, `WalletError`.                                   |
-| `@konfiqo/client/notifications` | Push device registration, topics, inbox and marketing consent through the app gateway, for guests and signed-in customers (`createNotificationsClient`), `NotificationsError`. |
-| `@konfiqo/client`               | `SDK_VERSION`, `DEFAULT_TIMEOUT_MS`, the base error `KonfiqoError`, the request core (`createTransport`) and the end-user session (`createSession`, DPoP, tokens).             |
+| Entry                           | What it is                                                                                                                                                                             |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@konfiqo/client/commerce`      | The Storefront API client (`createStorefrontClient`): catalog, carts, checkout, buyer order status and accounts, `StorefrontError`, models, money, cart-id storage.                    |
+| `@konfiqo/client/identity`      | End-user sign-in against the customer identity service (`createIdentityClient`): code sign-in, sign-out, userinfo, account settings, `IdentityError`.                                  |
+| `@konfiqo/client/loyalty`       | The signed-in customer's loyalty summary and point history through the app gateway (`createLoyaltyClient`), `LoyaltyError`.                                                            |
+| `@konfiqo/client/wallet`        | The signed-in customer's wallet through the app gateway (`createWalletClient`): balances, history, receipts and card top-ups, `WalletError`.                                           |
+| `@konfiqo/client/notifications` | Push device registration, topics, inbox and marketing consent through the app gateway, for guests and signed-in customers (`createNotificationsClient`), `NotificationsError`.         |
+| `@konfiqo/client/content`       | An app's published content through the app gateway, for guests and signed-in customers (`createContentClient`): layouts, posts, pages, stories, banner slots, preview, `ContentError`. |
+| `@konfiqo/client`               | `SDK_VERSION`, `DEFAULT_TIMEOUT_MS`, the base error `KonfiqoError`, the request core (`createTransport`) and the end-user session (`createSession`, DPoP, tokens).                     |
 
 Browser-only helpers (presenting payment, the checkout challenge) are in
 [`@konfiqo/web`](https://github.com/Konfiqo/client-sdk/tree/main/packages/web#readme); the provider and hooks are in
@@ -1300,6 +1301,70 @@ await notifications.setConsents({ email: true, textVersion: 'v3' });
   | `220305003` | `consent_write_refused`        | The store refused the consent change (502).           |
   | `220909001` | `internal_error`               | The notifications service failed (500).               |
 
+## Content
+
+`@konfiqo/client/content` reads an app's published content from the app
+gateway (`/v1/content`): screen layouts, posts, pages (for example legal
+texts), stories and banner slots. Content is the same for guests and
+signed-in customers.
+
+```ts
+import { createContentClient, isContentError } from '@konfiqo/client/content';
+
+const content = createContentClient({
+  clientId: '00000000-0000-4000-8000-000000000000', // the app client id
+  session, // optional; signed in, calls carry its DPoP headers
+  locale: 'tr', // optional: 'tr' or 'en'; omitted, the service answers 'tr'
+});
+
+const home = await content.layout('home'); // Layout | null
+const page1 = await content.posts({ tag: 'news', limit: 20 });
+const page2 = await content.posts({ tag: 'news', cursor: page1.nextCursor! });
+const post = await content.post('season-opener'); // Post | null
+const terms = await content.page('legal.terms'); // Page | null
+const stories = await content.stories();
+const slot = await content.bannerSlot('home-top'); // BannerSlot | null
+```
+
+- **Every call** sends `x-konfiqo-client`. With a signed-in `session` it
+  also sends the session's DPoP headers; when the session can no longer
+  refresh (`session_expired`), the read is sent again once as a guest and
+  the session is left as it is. Options: `baseUrl` (default
+  `DEFAULT_GATEWAY_URL`), `fetch`, `timeoutMs`; every call takes
+  `{ signal }`.
+- **Keyed reads** (`layout`, `post`, `page`, `bannerSlot`) resolve `null`
+  when there is nothing with that key (`content_not_found`). `posts` pages
+  newest first by `nextCursor` (`null` on the last page); `limit` is 1 to
+  `CONTENT_POSTS_MAX_LIMIT` (50).
+- **Bodies.** `Post.body` and `Page.body` are `Block[]`: `paragraph`,
+  `heading` (level 2 or 3), `list`, `quote` (spans with `bold`, `italic`,
+  `link`), `image`, `video` (uploaded `media`, or an https YouTube or Vimeo
+  `url`), `divider` and `embed` (`name` and `props`, rendered by your app;
+  skip a name you do not know). In React Native, `ContentBody` from
+  `@konfiqo/react-native/content` renders them.
+- **Media.** `Media.url` is the gateway's media URL, which redirects to the
+  file: load it as is, with no header of your own.
+- **Preview.** `setPreviewToken(token)` starts a preview of drafts and
+  scheduled items (from a preview link
+  `<appScheme>://preview?token=<token>&path=<path>`), `setPreviewToken(null)`
+  ends it; `previewToken()` reads it and `onPreviewChange(listener)` follows
+  it. An expired, revoked or unknown token is refused with
+  `preview_invalid` (`CONTENT_PREVIEW_INVALID`): the client clears the token,
+  tells the listeners `{ token: null, expired: true }` and the read rejects;
+  read again for the public answer. `preview_unavailable`
+  (`CONTENT_PREVIEW_UNAVAILABLE`) rejects and keeps the token.
+- **Errors.** A failed call rejects with a `ContentError` (a `KonfiqoError`;
+  test with `isContentError`) with `key`, `code` and `status`; the SDK's own
+  keys are `network_error`, `timeout`, `aborted`, `invalid_response` and
+  `http_error`. The content service answers:
+
+  | `code`      | `key`                 | When                                                      |
+  | ----------- | --------------------- | --------------------------------------------------------- |
+  | `240101001` | `invalid_query`       | A bad query parameter, such as `locale` or `limit` (400). |
+  | `240103001` | `content_not_found`   | Nothing with this key or slug (404; keyed reads `null`).  |
+  | `240302001` | `preview_invalid`     | The preview token expired or is unknown (403).            |
+  | `240305001` | `preview_unavailable` | The preview read could not be finished (502).             |
+
 ## The `@konfiqo/client` root
 
 ```ts
@@ -1311,7 +1376,7 @@ import {
 } from '@konfiqo/client';
 ```
 
-- `SDK_VERSION`: the version of this package (`'0.22.1'`).
+- `SDK_VERSION`: the version of this package (`'0.23.0'`).
 - `DEFAULT_TIMEOUT_MS`: the default per-request timeout, `15000`. The same
   binding is also exported by `@konfiqo/client/commerce`.
 - `KonfiqoError`: the base class of every error a client throws.

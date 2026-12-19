@@ -130,7 +130,10 @@ export function isSafeLink(url: string): boolean {
   return scheme !== null && !REFUSED_SCHEMES.has(scheme);
 }
 
-/** Whether an uploaded video's media URL may go to `onLink`: http(s) only. */
+/**
+ * Whether a media URL may be loaded (an image) or go to `onLink` (an
+ * uploaded video): http(s) only.
+ */
 export function isSafeMediaUrl(url: string): boolean {
   const scheme = schemeOf(url);
   return scheme === 'http' || scheme === 'https';
@@ -176,20 +179,22 @@ export interface SpansProps {
 /**
  * A run of spans as nested `Text`, for use inside a `Text`: bold, italic and
  * link marks. A link span whose URL passes {@link isSafeLink} is pressable
- * (role `link`) and calls `onLink`; without `onLink`, or with a refused URL,
- * it is plain underlined text.
+ * (role `link`) and calls `onLink`; without `onLink` it is plain underlined
+ * text, and with a refused URL plain text.
  */
 export function Spans({ spans, onLink }: SpansProps): ReactElement {
   return (
     <>
       {spans.map((span, i) => {
+        const link = span.link;
+        // A refused link is plain text, not styled as a link.
+        const safe = link !== undefined && isSafeLink(link);
         const style = [
           span.bold && styles.bold,
           span.italic && styles.italic,
-          span.link !== undefined && styles.link,
+          safe && styles.link,
         ];
-        const link = span.link;
-        return link !== undefined && onLink && isSafeLink(link) ? (
+        return link !== undefined && safe && onLink ? (
           <Text
             key={i}
             style={style}
@@ -306,6 +311,8 @@ export function contentImage(
 const ContentImage = contentImage(expoImageOf(expoImageModule));
 
 function ImageBlock({ block }: BlockProps<'image'>) {
+  // Only an http(s) media URL is loaded.
+  if (!isSafeMediaUrl(block.media.url)) return null;
   return (
     <View style={styles.block}>
       <ContentImage uri={block.media.url} alt={block.alt} />
@@ -353,7 +360,10 @@ function Divider() {
   return <View style={[styles.block, styles.divider]} />;
 }
 
-/** The default components of `ContentBody`. */
+/**
+ * The default components of `ContentBody`, for an override that wraps one:
+ * `paragraph: (p) => <Box><defaultBlockComponents.paragraph {...p} /></Box>`.
+ */
 export const defaultBlockComponents: BlockComponents = {
   paragraph: Paragraph,
   heading: Heading,

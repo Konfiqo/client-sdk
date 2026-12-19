@@ -15,11 +15,32 @@ const COMPONENT_TYPES: ReadonlySet<string> = new Set([
   'divider',
 ] satisfies Exclude<Block['type'], 'embed'>[]);
 
+/**
+ * The defaults with the defined overrides of the known keys: an override set
+ * to `undefined` keeps the default, and other keys are ignored.
+ */
+function withOverrides(
+  components: Partial<BlockComponents> | undefined,
+): BlockComponents {
+  const c: BlockComponents = { ...defaultBlockComponents };
+  if (!components) return c;
+  for (const key of Object.keys(defaultBlockComponents) as Array<
+    keyof BlockComponents
+  >) {
+    const override = components[key];
+    if (override !== undefined) Object.assign(c, { [key]: override });
+  }
+  return c;
+}
+
 /** Props of {@link ContentBody}. */
 export interface ContentBodyProps {
   /** A post's or page's `body`. */
   blocks: readonly Block[];
-  /** Components that replace the defaults, per block type. */
+  /**
+   * Components that replace the defaults, per block type; a key set to
+   * `undefined` keeps the default.
+   */
   components?: Partial<BlockComponents>;
   /**
    * Called with the URL of a tapped link span, the media URL of a tapped
@@ -56,7 +77,7 @@ export function ContentBody({
   components,
   onLink,
 }: ContentBodyProps): ReactElement {
-  const c: BlockComponents = { ...defaultBlockComponents, ...components };
+  const c = withOverrides(components);
   return (
     <View>
       {blocks.map((block, i) => {

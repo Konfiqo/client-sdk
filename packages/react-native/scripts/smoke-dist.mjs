@@ -126,7 +126,7 @@ assert.ok(contentCjsBlock, './content cjs: no module.exports annotation');
 const contentCjsNames = new Set(
   contentCjsBlock[1].split(',').map((n) => n.trim()),
 );
-for (const name of ['ContentBody', 'Spans']) {
+for (const name of ['ContentBody', 'Spans', 'defaultBlockComponents']) {
   assert.ok(exportClauses(contentEsm).has(name), `./content esm: ${name}`);
   assert.ok(contentCjsNames.has(name), `./content cjs: ${name}`);
   for (const types of [contentTargets.esmTypes, contentTargets.cjsTypes]) {

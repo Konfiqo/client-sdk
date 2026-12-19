@@ -4,10 +4,11 @@
 
 An app's published content through the app gateway.
 
-- New entry `@konfiqo/client/content`: `createContentClient({ clientId,
-session?, locale?, baseUrl?, fetch?, timeoutMs? })` with `layout`, `posts`,
-  `post`, `page`, `stories` and `bannerSlot`. Keyed reads resolve `null`
-  for `content_not_found`; `posts` pages by `nextCursor`.
+- New entry `@konfiqo/client/content`: `createContentClient(options)`
+  (`clientId`, and optionally `session`, `locale`, `baseUrl`, `fetch`,
+  `timeoutMs`) with `layout`, `posts`, `post`, `page`, `stories` and
+  `bannerSlot`. Keyed reads resolve `null` for `content_not_found`;
+  `posts` pages by `nextCursor`.
   - Every call sends `x-konfiqo-client`; with a signed-in session also its
     DPoP headers. When the session can no longer refresh
     (`session_expired`), the read is sent again once as a guest.

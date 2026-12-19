@@ -6,6 +6,7 @@ import { ContentBody } from './ContentBody';
 import type { BlockProps, EmbedProps } from './blocks';
 import {
   contentImage,
+  defaultBlockComponents,
   expoImageOf,
   isSafeLink,
   isSafeMediaUrl,
@@ -188,9 +189,54 @@ describe('ContentBody', () => {
       />,
     );
     expect(screen.queryByRole('link')).toBeNull();
+    expect(style(screen.getByText('bad'))).not.toHaveProperty(
+      'textDecorationLine',
+    );
     fireEvent.click(screen.getByText('bad'));
     expect(onLink).not.toHaveBeenCalled();
   });
+
+  it('an override set to undefined keeps the default', () => {
+    render(
+      <ContentBody
+        blocks={[
+          { type: 'paragraph', spans: [{ text: 'Hello' }] },
+          { type: 'embed', name: 'commerce.product', props: {} },
+        ]}
+        components={{ paragraph: undefined, embeds: undefined }}
+      />,
+    );
+    expect(screen.getByText('Hello')).toBeDefined();
+  });
+
+  it('defaultBlockComponents can be wrapped by an override', () => {
+    const Default = defaultBlockComponents.paragraph;
+    render(
+      <ContentBody
+        blocks={[{ type: 'paragraph', spans: [{ text: 'Wrapped' }] }]}
+        components={{
+          paragraph: (props) => (
+            <section data-testid="wrap">
+              <Default {...props} />
+            </section>
+          ),
+        }}
+      />,
+    );
+    expect(screen.getByTestId('wrap').textContent).toBe('Wrapped');
+  });
+
+  it.each(['javascript:alert(1)', 'data:image/png;base64,AA', 'myapp://x.png'])(
+    'an image whose media url is %j renders nothing',
+    (url) => {
+      const { container } = render(
+        <ContentBody
+          blocks={[{ type: 'image', media: { url, kind: 'image' }, alt: 'x' }]}
+        />,
+      );
+      expect(children(container)).toHaveLength(0);
+    },
+  );
 
   it.each([
     { url: 'myapp://video/1' },

@@ -123,14 +123,16 @@ function Article({ slug }: { slug: string }) {
   `mailto`, `tel` and app schemes: route your own scheme in app), uploaded
   videos as http(s) only, and video URLs as https on the YouTube and Vimeo
   hosts only. A refused URL renders as plain text or a poster that is not
-  pressable.
+  pressable. An image loads only an http(s) media URL; otherwise it renders
+  nothing.
 - **Overrides.** `components` replaces any block's component:
   `paragraph`, `heading`, `list`, `quote`, `image`, `video`, `divider`
   (each gets `{ block, onLink }`), and `embeds`, components by embed name
   (each gets `{ name, props, onLink }`). An embed whose name has no
   component, and a block type this version does not know, render nothing.
   `Spans` renders a block's spans (bold, italic, links) for your own
-  components. Styling is minimal; restyle through overrides.
+  components, and `defaultBlockComponents` holds the defaults, so an
+  override can wrap one. An override set to `undefined` keeps the default. Styling is minimal; restyle through overrides.
 
 ## Storage and security
 

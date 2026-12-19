@@ -2,7 +2,7 @@
 // `@konfiqo/client/content`) with React Native components.
 export { ContentBody } from './ContentBody';
 export type { ContentBodyProps } from './ContentBody';
-export { Spans } from './blocks';
+export { Spans, defaultBlockComponents } from './blocks';
 export type {
   BlockComponents,
   BlockOf,

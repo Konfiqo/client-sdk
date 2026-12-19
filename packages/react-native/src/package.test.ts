@@ -31,12 +31,16 @@ describe('exports', () => {
     }
   });
 
-  it('./content exposes ContentBody and Spans', async () => {
+  it('./content exposes ContentBody, Spans and defaultBlockComponents', async () => {
     const mod = (await import('./content')) as Record<string, unknown>;
-    expect(Object.keys(mod).sort()).toEqual(['ContentBody', 'Spans']);
-    for (const name of Object.keys(mod)) {
-      expect(typeof mod[name], name).toBe('function');
-    }
+    expect(Object.keys(mod).sort()).toEqual([
+      'ContentBody',
+      'Spans',
+      'defaultBlockComponents',
+    ]);
+    expect(typeof mod.ContentBody).toBe('function');
+    expect(typeof mod.Spans).toBe('function');
+    expect(typeof mod.defaultBlockComponents).toBe('object');
   });
 });
 

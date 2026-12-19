@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useRef, type RefObject } from 'react';
-import { renderTurnstile, type TurnstileWidget } from '@konfiqo/web';
+import {
+  loadTurnstile,
+  renderTurnstile,
+  type TurnstileWidget,
+} from '@konfiqo/web';
 
 /** Callbacks of {@link useTurnstileWidget}. */
 export interface TurnstileWidgetCallbacks {
@@ -30,12 +34,21 @@ export function useTurnstileWidget(
     if (!element || !siteKey) return;
     let active = true;
     let rendered: TurnstileWidget | null = null;
-    renderTurnstile(element, siteKey, {
-      onToken: (t) => latest.current.onToken(t),
-      onExpired: () => latest.current.onExpired?.(),
-      onError: (code) => latest.current.onError?.(code),
-    }).then(
+    // Wait for the script first: a mount that ended meanwhile (StrictMode, a
+    // quick remount) must not render at all. Turnstile refuses a second
+    // widget in the same element, so the live mount would get none.
+    const render = async () => {
+      await loadTurnstile(element.ownerDocument);
+      if (!active) return null;
+      return renderTurnstile(element, siteKey, {
+        onToken: (t) => latest.current.onToken(t),
+        onExpired: () => latest.current.onExpired?.(),
+        onError: (code) => latest.current.onError?.(code),
+      });
+    };
+    render().then(
       (w) => {
+        if (!w) return;
         if (!active) {
           w.remove();
           return;

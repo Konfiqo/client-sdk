@@ -1,4 +1,4 @@
-import { createRef } from 'react';
+import { StrictMode, createRef } from 'react';
 import { act, render, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SessionProvider, useSession } from '@konfiqo/client-react';
@@ -57,6 +57,33 @@ describe('SignInChallenge', () => {
     expect(fake.reset).toHaveBeenCalledWith('w-1');
     unmount();
     expect(fake.remove).toHaveBeenCalledWith('w-1');
+  });
+
+  it('renders once when the effect is mounted twice (StrictMode, a quick remount)', async () => {
+    // Cloudflare rejects a second render into a container that has a widget.
+    fake.render.mockImplementationOnce(() => 'w-1');
+    fake.render.mockImplementation(() => undefined);
+    const onError = vi.fn();
+    const onToken = vi.fn();
+    render(
+      <StrictMode>
+        <SignInChallenge
+          siteKey="1x00000000000000000000AA"
+          onToken={onToken}
+          onError={onError}
+        />
+      </StrictMode>,
+    );
+    await flush();
+    expect(fake.render).toHaveBeenCalledTimes(1);
+    expect(fake.remove).not.toHaveBeenCalled();
+    expect(onError).not.toHaveBeenCalled();
+    const [, params] = fake.render.mock.calls[0]! as [
+      HTMLElement,
+      { callback: (t: string) => void },
+    ];
+    params.callback('tok-1');
+    expect(onToken).toHaveBeenCalledWith('tok-1');
   });
 
   it('renders nothing without a site key', async () => {

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.22.1
+
+No code changes. Peer dependencies `@konfiqo/client` and
+`@konfiqo/client-react` `0.22.1`.
+
 ## 0.22.0
 
 No code changes. `@konfiqo/client` 0.22.0 adds `@konfiqo/client/wallet` and

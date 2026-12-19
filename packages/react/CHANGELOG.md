@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.22.1
+
+No code changes. Peer dependency `@konfiqo/client` `0.22.1`.
+
 ## 0.22.0
 
 - `WalletProvider`, `useWalletClient`, `useWallet`, `useWalletMovements`

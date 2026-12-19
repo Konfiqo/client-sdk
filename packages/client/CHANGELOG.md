@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.22.1
+
+No code changes. `@konfiqo/web` 0.22.1 fixes the Turnstile widget on a quick
+remount.
+
 ## 0.22.0
 
 The customer wallet through the app gateway.

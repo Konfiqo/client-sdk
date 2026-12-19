@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
+import { IdentityError } from '../session/errors';
 import type { Session } from '../session/session';
 import { type Call, json, mockFetch } from '../session/test-helpers';
 import {
@@ -181,6 +182,65 @@ describe('headers', () => {
     expect(calls).toHaveLength(2);
   });
 
+  it('session_expired_falls_back_to_guest', async () => {
+    const { session, authorize, refresh } = fakeSession(true);
+    const expired = new IdentityError('session_expired', 0, 'refresh refused');
+    authorize.mockRejectedValue(expired);
+    const { fetch, calls } = mockFetch(() => publicJson(LAYOUT));
+    const content = createContentClient({
+      clientId: CLIENT_ID,
+      session,
+      fetch,
+    });
+    expect(await content.layout('home')).toEqual(LAYOUT);
+    // One request, sent as a guest: client header only.
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.headers['x-konfiqo-client']).toBe(CLIENT_ID);
+    expect(calls[0]!.headers.authorization).toBeUndefined();
+    expect(calls[0]!.headers.dpop).toBeUndefined();
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it('a refresh refused after a 401 also falls back to guest, keeping the preview header', async () => {
+    const { session, refresh } = fakeSession(true);
+    refresh.mockRejectedValue(
+      new IdentityError('session_expired', 400, 'refresh refused'),
+    );
+    const { fetch, calls } = mockFetch((c) =>
+      c.headers.authorization
+        ? new Response('', {
+            status: 401,
+            headers: { 'www-authenticate': 'DPoP error="invalid_token"' },
+          })
+        : previewJson(LAYOUT),
+    );
+    const content = createContentClient({
+      clientId: CLIENT_ID,
+      session,
+      fetch,
+    });
+    content.setPreviewToken(TOKEN);
+    expect(await content.layout('home')).toEqual(LAYOUT);
+    expect(calls).toHaveLength(2);
+    expect(calls[1]!.headers.authorization).toBeUndefined();
+    expect(calls[1]!.headers['x-konfiqo-client']).toBe(CLIENT_ID);
+    expect(calls[1]!.headers['x-konfiqo-preview']).toBe(TOKEN);
+  });
+
+  it('another identity failure is not retried as a guest', async () => {
+    const { session, authorize } = fakeSession(true);
+    const offline = new IdentityError('network_error', 0, 'offline');
+    authorize.mockRejectedValue(offline);
+    const { fetch, calls } = mockFetch(() => publicJson(LAYOUT));
+    const content = createContentClient({
+      clientId: CLIENT_ID,
+      session,
+      fetch,
+    });
+    await expect(content.layout('home')).rejects.toBe(offline);
+    expect(calls).toHaveLength(0);
+  });
+
   it('preview_token_header_sent_when_set', async () => {
     const { content, calls } = setup(() => previewJson(LAYOUT));
     content.setPreviewToken(TOKEN);
@@ -286,6 +346,24 @@ describe('errors', () => {
     expect(await content.post('nope')).toBeNull();
     expect(await content.page('nope')).toBeNull();
     expect(await content.bannerSlot('nope')).toBeNull();
+  });
+
+  it('a route not_found or a bodiless 404 rejects, not null', async () => {
+    const routeMissing = setup(() => err(240903001, 'not_found', 404));
+    await expect(routeMissing.content.layout('home')).rejects.toMatchObject({
+      name: 'ContentError',
+      key: 'not_found',
+      code: 240903001,
+      status: 404,
+    });
+    await expect(routeMissing.content.post('x')).rejects.toMatchObject({
+      key: 'not_found',
+    });
+    const bare = setup(() => new Response('', { status: 404 }));
+    await expect(bare.content.page('kvkk')).rejects.toMatchObject({
+      key: 'http_error',
+      status: 404,
+    });
   });
 
   it('a coded error rejects with ContentError carrying the numeric code', async () => {

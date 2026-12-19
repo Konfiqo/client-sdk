@@ -18,9 +18,9 @@ export type ContentClientErrorKey =
 /**
  * An SDK key, or the `key` of the gateway's or the content service's error
  * body. Keys the content service answers: `invalid_query` (400),
- * `content_not_found` and `not_found` (404; the keyed reads resolve `null`
- * instead), `method_not_allowed` (405), `preview_invalid` (403) and
- * `preview_unavailable` (502). The gateway answers its own keys, for example
+ * `content_not_found` (404; the keyed reads resolve `null` instead),
+ * `not_found` (404, an unknown route), `method_not_allowed` (405),
+ * `preview_invalid` (403) and `preview_unavailable` (502). The gateway answers its own keys, for example
  * `upstream_unavailable` (502, or 503 when content is not set up) when the
  * content service cannot be reached, and `rate_limited` (429).
  */
@@ -64,8 +64,9 @@ const ERROR_BRAND = Symbol.for('@konfiqo/client/content-error');
  * A failure of a `@konfiqo/client/content` call that the content client
  * raised. Switch on `code` (the 9-digit wire code) or `key`, never on
  * `message`. Signed-in calls can also reject with an `IdentityError` from the
- * session: `session_expired` when a needed token refresh is refused (sign in again),
- * or identity's `network_error` / `timeout` during that refresh.
+ * session: identity's `network_error` / `timeout` during a token refresh. A
+ * refused refresh (`session_expired`) is not surfaced: the read is sent again
+ * as a guest.
  */
 export class ContentError extends KonfiqoError {
   readonly key: ContentErrorKey;

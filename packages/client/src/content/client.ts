@@ -1,6 +1,7 @@
 import { createTransport, DEFAULT_TIMEOUT_MS } from '../transport';
 import type { Session } from '../session/session';
 import {
+  CONTENT_NOT_FOUND,
   CONTENT_PREVIEW_INVALID,
   ContentError,
   contentErrors,
@@ -36,7 +37,8 @@ export interface ContentClientOptions {
   /**
    * The customer's session (`createSession`). While it is signed in, calls
    * also carry its DPoP headers; content is the same for guests and
-   * customers.
+   * customers. When the session can no longer refresh (`session_expired`),
+   * the read is sent again once as a guest; the session is left as it is.
    */
   session?: Session;
   /** The app gateway origin (default {@link DEFAULT_GATEWAY_URL}). */
@@ -90,7 +92,8 @@ export interface ContentClient {
   readonly baseUrl: string;
   /**
    * A screen layout with its blocks resolved; `null` when there is none
-   * with this key (404).
+   * with this key (`content_not_found`; any other 404, such as a route
+   * `not_found`, rejects).
    *
    * @throws TypeError when `key` is empty
    */
@@ -105,13 +108,15 @@ export interface ContentClient {
     opts?: ContentCallOptions,
   ): Promise<PostList>;
   /**
-   * One post by its slug; `null` when there is none (404).
+   * One post by its slug; `null` when there is none (`content_not_found`; any
+   * other 404, such as a route `not_found`, rejects).
    *
    * @throws TypeError when `slug` is empty
    */
   post(slug: string, opts?: ContentCallOptions): Promise<Post | null>;
   /**
-   * One page by its key; `null` when there is none (404).
+   * One page by its key; `null` when there is none (`content_not_found`; any
+   * other 404, such as a route `not_found`, rejects).
    *
    * @throws TypeError when `key` is empty
    */
@@ -119,7 +124,9 @@ export interface ContentClient {
   /** The live stories, in order. */
   stories(opts?: ContentCallOptions): Promise<Story[]>;
   /**
-   * One banner slot by its key; `null` when there is none (404).
+   * One banner slot by its key; `null` when there is none
+   * (`content_not_found`; any other 404, such as a route `not_found`,
+   * rejects).
    *
    * @throws TypeError when `key` is empty
    */
@@ -159,6 +166,17 @@ function nonEmpty(v: unknown): v is string {
 }
 
 /**
+ * Whether `e` is the session's `IdentityError` `session_expired` (identity
+ * refused the refresh). Recognised by `name` and `code`, not `instanceof`,
+ * so an error from another copy of `@konfiqo/client` counts too.
+ */
+function isSessionExpired(e: unknown): boolean {
+  if (typeof e !== 'object' || e === null) return false;
+  const { name, code } = e as { name?: unknown; code?: unknown };
+  return name === 'IdentityError' && code === 'session_expired';
+}
+
+/**
  * Creates the content client of `@konfiqo/client/content`.
  *
  * @throws TypeError when `clientId` is not a UUID, `locale` is neither
@@ -175,9 +193,7 @@ export function createContentClient(
     throw new TypeError("createContentClient: locale must be 'tr' or 'en'");
   }
   const baseUrl = (options.baseUrl ?? DEFAULT_GATEWAY_URL).replace(/\/+$/, '');
-  // Every call names the app; signed in, the session adds its DPoP headers
-  // (and refreshes once on a refused token). Signed out, it adds nothing.
-  const transport = createTransport({
+  const common = {
     baseUrl,
     get fetch() {
       return options.fetch;
@@ -185,8 +201,37 @@ export function createContentClient(
     timeoutMs: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
     headers: { [CLIENT_HEADER]: clientId },
     errors: contentErrors,
-    ...(session ? { auth: session } : {}),
-  });
+  };
+  // Every call names the app. A guest call carries nothing else.
+  const guest = createTransport(common);
+  // Signed in, the session adds its DPoP headers (and refreshes once on a
+  // refused token); signed out, it adds nothing.
+  const signed = session ? createTransport({ ...common, auth: session }) : null;
+
+  /**
+   * One GET. A session that can no longer refresh (`session_expired`) does
+   * not block content: the read is sent again once as a guest.
+   */
+  async function get<T>(
+    path: string,
+    opts: ContentCallOptions | undefined,
+    headers: Record<string, string>,
+  ): Promise<T> {
+    if (!signed)
+      return guest.request<T>('GET', () => path, undefined, opts, headers);
+    try {
+      return await signed.request<T>(
+        'GET',
+        () => path,
+        undefined,
+        opts,
+        headers,
+      );
+    } catch (e) {
+      if (!isSessionExpired(e)) throw e;
+      return guest.request<T>('GET', () => path, undefined, opts, headers);
+    }
+  }
 
   let preview: string | null = null;
   const listeners = new Set<(change: ContentPreviewChange) => void>();
@@ -210,13 +255,9 @@ export function createContentClient(
     opts: ContentCallOptions | undefined,
   ): Promise<T> {
     const token = preview;
-    if (token === null) {
-      return transport.request<T>('GET', () => path, undefined, opts);
-    }
+    if (token === null) return get<T>(path, opts, {});
     try {
-      return await transport.request<T>('GET', () => path, undefined, opts, {
-        [PREVIEW_HEADER]: token,
-      });
+      return await get<T>(path, opts, { [PREVIEW_HEADER]: token });
     } catch (e) {
       // Only the token this read carried: a newer one is left alone.
       if (
@@ -230,7 +271,7 @@ export function createContentClient(
     }
   }
 
-  /** A keyed read: a 404 resolves `null`. */
+  /** A keyed read: content's `content_not_found` resolves `null`. */
   async function readOrNull<T>(
     name: string,
     route: string,
@@ -248,7 +289,7 @@ export function createContentClient(
         opts,
       );
     } catch (e) {
-      if (isContentError(e) && e.status === 404) return null;
+      if (isContentError(e) && e.code === CONTENT_NOT_FOUND) return null;
       throw e;
     }
   }

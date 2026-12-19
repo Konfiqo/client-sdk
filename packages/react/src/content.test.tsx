@@ -1,11 +1,12 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   CONTENT_NOT_FOUND,
   CONTENT_PREVIEW_INVALID,
   CONTENT_PREVIEW_UNAVAILABLE,
   ContentError,
+  createContentClient,
   type ContentClient,
   type ContentPreviewChange,
   type Layout,
@@ -25,6 +26,10 @@ import {
   useStories,
 } from './content';
 import { deferred } from './test-utils';
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 const TOKEN = 'p'.repeat(43);
 const LAYOUT: Layout = { key: 'home', locale: 'tr', blocks: [] };
@@ -115,7 +120,6 @@ describe('ContentProvider', () => {
     expect(() => renderHook(() => useContentClient())).toThrow(
       /ContentProvider/,
     );
-    vi.mocked(console.error).mockRestore();
   });
 });
 
@@ -382,15 +386,95 @@ describe('preview', () => {
     expect(result.current.token).toBe(TOKEN);
   });
 
-  it('a 404 under preview stays ready with null', async () => {
+  it('a 404 under preview stays ready with null and keeps the preview', async () => {
     const client = fakeClient();
     client.post.mockResolvedValue(null);
     client.setPreviewToken(TOKEN);
-    const { result } = renderHook(() => usePost('draft'), {
+    const { result } = renderHook(
+      () => ({ post: usePost('draft'), preview: usePreview() }),
+      { wrapper: wrapper(client) },
+    );
+    await waitFor(() => expect(result.current.post.status).toBe('ready'));
+    expect(result.current.post.data).toBeNull();
+    expect(result.current.preview).toMatchObject({
+      active: true,
+      token: TOKEN,
+    });
+  });
+});
+
+describe('with the real client', () => {
+  const CLIENT_ID = '0b7d3c2e-5f1a-4c8e-9d6b-2a1f3e4c5d6e';
+  const answer = (body: unknown, status: number, cacheControl: string) =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: {
+        'content-type': 'application/json',
+        'cache-control': cacheControl,
+      },
+    });
+
+  it('a stale preview link: 403 preview_invalid, then the public layout with expired', async () => {
+    const sent: Array<Record<string, string>> = [];
+    const fetch = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      const headers = { ...(init?.headers as Record<string, string>) };
+      sent.push(headers);
+      if (headers['x-konfiqo-preview']) {
+        return answer(
+          { error: { code: CONTENT_PREVIEW_INVALID, key: 'preview_invalid' } },
+          403,
+          'no-store',
+        );
+      }
+      return answer(LAYOUT, 200, 'private, max-age=30');
+    });
+    const client = createContentClient({
+      clientId: CLIENT_ID,
+      baseUrl: 'https://gateway.test',
+      fetch: fetch as typeof globalThis.fetch,
+    });
+    client.setPreviewToken(TOKEN);
+    const statuses: string[] = [];
+    const { result } = renderHook(
+      () => {
+        const r = { layout: useLayout('home'), preview: usePreview() };
+        statuses.push(r.layout.status);
+        return r;
+      },
+      { wrapper: wrapper(client) },
+    );
+    await waitFor(() => expect(result.current.layout.data).toEqual(LAYOUT));
+    expect(result.current.layout).toMatchObject({
+      status: 'ready',
+      error: null,
+    });
+    expect(result.current.preview).toMatchObject({
+      active: false,
+      token: null,
+      expired: true,
+    });
+    expect(statuses).not.toContain('error');
+    expect(sent).toHaveLength(2);
+    expect(sent[0]!['x-konfiqo-preview']).toBe(TOKEN);
+    expect(sent[1]!['x-konfiqo-preview']).toBeUndefined();
+    expect(sent.every((h) => h['x-konfiqo-client'] === CLIENT_ID)).toBe(true);
+  });
+
+  it('content_not_found is ready with null', async () => {
+    const client = createContentClient({
+      clientId: CLIENT_ID,
+      baseUrl: 'https://gateway.test',
+      fetch: (async () =>
+        answer(
+          { error: { code: CONTENT_NOT_FOUND, key: 'content_not_found' } },
+          404,
+          'no-store',
+        )) as typeof globalThis.fetch,
+    });
+    const { result } = renderHook(() => usePage('missing'), {
       wrapper: wrapper(client),
     });
     await waitFor(() => expect(result.current.status).toBe('ready'));
     expect(result.current.data).toBeNull();
-    expect(CONTENT_NOT_FOUND).toBe(240103001);
   });
 });

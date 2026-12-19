@@ -27,6 +27,20 @@ export interface ContentBodyProps {
    * app, in a player or in the browser); `ContentBody` never opens a URL
    * itself. Without it, links render as plain styled text and videos as a
    * poster that does nothing.
+   *
+   * What it can receive:
+   * - a link span: any `scheme:rest` URL except the schemes `javascript`,
+   *   `data`, `vbscript`, `file`, `blob`, `about`, `intent`, `content`,
+   *   `ws`, `wss`, `ftp` and `view-source` (any case). So `http`, `https`,
+   *   `mailto`, `tel` and app schemes (your own and other apps') arrive:
+   *   route your scheme in app and decide which others to open;
+   * - an uploaded video: its `http` or `https` media URL;
+   * - a video `url`: `https` on `youtube.com`, `www.youtube.com`,
+   *   `m.youtube.com`, `youtu.be`, `vimeo.com`, `www.vimeo.com` or
+   *   `player.vimeo.com` only.
+   *
+   * A URL that fails these checks renders as plain text (a link) or a
+   * poster that is not pressable (a video), and never reaches `onLink`.
    */
   onLink?: (url: string) => void;
 }
@@ -47,7 +61,13 @@ export function ContentBody({
     <View>
       {blocks.map((block, i) => {
         if (block.type === 'embed') {
-          const Embed = c.embeds[block.name];
+          // Own names only: `constructor` or `__proto__` is not an embed.
+          const Embed = Object.prototype.hasOwnProperty.call(
+            c.embeds,
+            block.name,
+          )
+            ? c.embeds[block.name]
+            : undefined;
           return Embed ? (
             <Embed
               key={i}

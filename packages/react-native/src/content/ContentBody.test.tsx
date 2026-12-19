@@ -4,7 +4,13 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ContentBody } from './ContentBody';
 import type { BlockProps, EmbedProps } from './blocks';
-import { contentImage, expoImageOf } from './blocks';
+import {
+  contentImage,
+  expoImageOf,
+  isSafeLink,
+  isSafeMediaUrl,
+  isVideoLinkUrl,
+} from './blocks';
 
 afterEach(() => cleanup());
 
@@ -155,6 +161,74 @@ describe('ContentBody', () => {
     expect(children(container)).toHaveLength(0);
   });
 
+  it.each(['constructor', 'toString', '__proto__'])(
+    'an embed named %s renders nothing',
+    (name) => {
+      const { container } = render(
+        <ContentBody
+          blocks={[{ type: 'embed', name, props: {} }]}
+          components={{ embeds: { 'commerce.product': () => <span>p</span> } }}
+        />,
+      );
+      expect(children(container)).toHaveLength(0);
+    },
+  );
+
+  it('a link span with a refused scheme is plain text', () => {
+    const onLink = vi.fn();
+    render(
+      <ContentBody
+        blocks={[
+          {
+            type: 'paragraph',
+            spans: [{ text: 'bad', link: 'javascript:alert(1)' }],
+          },
+        ]}
+        onLink={onLink}
+      />,
+    );
+    expect(screen.queryByRole('link')).toBeNull();
+    fireEvent.click(screen.getByText('bad'));
+    expect(onLink).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { url: 'myapp://video/1' },
+    { url: 'https://example.test/video.mp4' },
+    { url: 'https://youtube.com.evil.example/watch?v=x' },
+    { media: { url: 'javascript:alert(1)', kind: 'video' as const } },
+  ])('a video with a refused url is a poster that is not a button: %j', (v) => {
+    const onLink = vi.fn();
+    render(<ContentBody blocks={[{ type: 'video', ...v }]} onLink={onLink} />);
+    expect(screen.queryByRole('button')).toBeNull();
+    fireEvent.click(screen.getByLabelText('Video'));
+    expect(onLink).not.toHaveBeenCalled();
+  });
+
+  it('a link span with an allowed scheme calls onLink', () => {
+    const onLink = vi.fn();
+    render(
+      <ContentBody
+        blocks={[
+          {
+            type: 'paragraph',
+            spans: [
+              { text: 'mail', link: 'mailto:info@example.test' },
+              { text: 'app', link: 'myapp://news/x' },
+            ],
+          },
+        ]}
+        onLink={onLink}
+      />,
+    );
+    fireEvent.click(screen.getByRole('link', { name: 'mail' }));
+    fireEvent.click(screen.getByRole('link', { name: 'app' }));
+    expect(onLink.mock.calls).toEqual([
+      ['mailto:info@example.test'],
+      ['myapp://news/x'],
+    ]);
+  });
+
   it('skips a block type it does not know', () => {
     const { container } = render(
       <ContentBody
@@ -242,5 +316,75 @@ describe('expo-image', () => {
     const img = screen.getByRole('img', { name: 'B' });
     expect(img.getAttribute('src')).toBe(media('b.webp').url);
     expect(img.getAttribute('data-fit')).toBe('contain');
+  });
+});
+
+describe('link schemes', () => {
+  it.each([
+    'javascript:alert(1)',
+    '  JavaScript:alert(1)',
+    'intent://scan/#Intent;scheme=x;end',
+    'data:text/html;base64,PHA+',
+    'vbscript:x',
+    'file:///etc/passwd',
+    'blob:https://a.test/1',
+    'about:blank',
+    'content://x',
+    'ws://a.test',
+    'wss://a.test',
+    'ftp://a.test',
+    'view-source:https://a.test',
+    '/relative/path',
+    'no-scheme',
+    'https:',
+    '',
+  ])('refuses %j', (url) => {
+    expect(isSafeLink(url)).toBe(false);
+  });
+
+  it.each([
+    'https://example.test/a',
+    'http://example.test/a',
+    'mailto:info@example.test',
+    'tel:+900000000000',
+    'myapp://news/season-opener',
+  ])('allows %j', (url) => {
+    expect(isSafeLink(url)).toBe(true);
+  });
+
+  it('an uploaded video media url is http or https only', () => {
+    expect(isSafeMediaUrl('https://gateway.test/v1/content/media/a.mp4')).toBe(
+      true,
+    );
+    expect(isSafeMediaUrl(' HTTP://a.test/v.mp4')).toBe(true);
+    expect(isSafeMediaUrl('myapp://video/1')).toBe(false);
+    expect(isSafeMediaUrl('javascript:alert(1)')).toBe(false);
+  });
+
+  it.each([
+    'https://www.youtube.com/watch?v=x',
+    'https://youtu.be/x',
+    'https://m.youtube.com/watch?v=x',
+    'https://vimeo.com/123',
+    'https://player.vimeo.com/video/1',
+    'https://WWW.YouTube.com/watch?v=x',
+  ])('allows the video url %j', (url) => {
+    expect(isVideoLinkUrl(url)).toBe(true);
+  });
+
+  it.each([
+    'https://example.test/video.mp4',
+    'https://youtube.com.evil.example/x',
+    'https://vimeo.com.evil.com/1',
+    'https://evilvimeo.com/1',
+    'https://vimeo.com@evil.com/1',
+    'https://evil.com/vimeo.com',
+    'http://vimeo.com/1',
+    'https://vimeo.com/\n1',
+    ' https://vimeo.com/1',
+    'javascript:alert(1)',
+    'myapp://video/1',
+  ])('refuses the video url %j', (url) => {
+    expect(isVideoLinkUrl(url)).toBe(false);
   });
 });

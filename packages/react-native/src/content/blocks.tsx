@@ -95,16 +95,89 @@ const styles = {
   link: { textDecorationLine: 'underline' },
 } as const;
 
+/** Schemes a link span may never hand to `onLink` (compared lowercased). */
+const REFUSED_SCHEMES: ReadonlySet<string> = new Set([
+  'javascript',
+  'data',
+  'vbscript',
+  'file',
+  'blob',
+  'about',
+  'intent',
+  'content',
+  'ws',
+  'wss',
+  'ftp',
+  'view-source',
+]);
+
+/** `scheme:rest` with a non-empty rest; the lowercased scheme, else `null`. */
+function schemeOf(url: string): string | null {
+  const m = /^([a-z][a-z0-9+.-]*):(.+)$/is.exec(url.trim());
+  return m ? m[1]!.toLowerCase() : null;
+}
+
+/**
+ * Whether a link span's URL may go to `onLink`: it parses as `scheme:` plus
+ * the rest and its scheme (trimmed, any case) is not one of `javascript`,
+ * `data`, `vbscript`, `file`, `blob`, `about`, `intent`, `content`, `ws`,
+ * `wss`, `ftp` or `view-source`. `http`, `https`, `mailto`, `tel` and app
+ * schemes pass. The content service validates links too; this is a second
+ * check, not the only one.
+ */
+export function isSafeLink(url: string): boolean {
+  const scheme = schemeOf(url);
+  return scheme !== null && !REFUSED_SCHEMES.has(scheme);
+}
+
+/** Whether an uploaded video's media URL may go to `onLink`: http(s) only. */
+export function isSafeMediaUrl(url: string): boolean {
+  const scheme = schemeOf(url);
+  return scheme === 'http' || scheme === 'https';
+}
+
+/** The hosts a video block `url` may name (the content service's list). */
+const VIDEO_HOSTS: ReadonlySet<string> = new Set([
+  'youtube.com',
+  'www.youtube.com',
+  'm.youtube.com',
+  'youtu.be',
+  'vimeo.com',
+  'www.vimeo.com',
+  'player.vimeo.com',
+]);
+
+/**
+ * Whether a video block `url` may go to `onLink`: https, no user info, and
+ * exactly one of the YouTube or Vimeo hosts the content service accepts
+ * (`youtube.com`, `www.youtube.com`, `m.youtube.com`, `youtu.be`,
+ * `vimeo.com`, `www.vimeo.com`, `player.vimeo.com`). Parsed without `URL`,
+ * which React Native does not fully implement.
+ */
+export function isVideoLinkUrl(url: string): boolean {
+  // No whitespace or control characters anywhere, as on the server.
+  // eslint-disable-next-line no-control-regex
+  if (/[\s\u0000-\u001f\u007f]/.test(url)) return false;
+  const m = /^https:\/\/([^/?#]*)(?:[/?#]|$)/i.exec(url);
+  if (!m) return false;
+  const authority = m[1]!;
+  if (authority.includes('@')) return false;
+  const host = authority.replace(/:\d*$/, '').toLowerCase();
+  return VIDEO_HOSTS.has(host);
+}
+
 /** Props of {@link Spans}. */
 export interface SpansProps {
   spans: readonly Span[];
+  /** Called with a tapped link span's URL; see `ContentBodyProps.onLink`. */
   onLink?: (url: string) => void;
 }
 
 /**
  * A run of spans as nested `Text`, for use inside a `Text`: bold, italic and
- * link marks. A link span is pressable (role `link`) and calls `onLink`;
- * without `onLink` it is plain underlined text.
+ * link marks. A link span whose URL passes {@link isSafeLink} is pressable
+ * (role `link`) and calls `onLink`; without `onLink`, or with a refused URL,
+ * it is plain underlined text.
  */
 export function Spans({ spans, onLink }: SpansProps): ReactElement {
   return (
@@ -116,7 +189,7 @@ export function Spans({ spans, onLink }: SpansProps): ReactElement {
           span.link !== undefined && styles.link,
         ];
         const link = span.link;
-        return link !== undefined && onLink ? (
+        return link !== undefined && onLink && isSafeLink(link) ? (
           <Text
             key={i}
             style={style}
@@ -244,15 +317,19 @@ function ImageBlock({ block }: BlockProps<'image'>) {
 }
 
 /**
- * A tap-to-play poster. An uploaded video (`media`) and a YouTube or Vimeo
- * `url` both go to `onLink`: the app chooses the player. Without `onLink`
- * the poster is not pressable.
+ * A tap-to-play poster. An uploaded video (`media`, an http(s) URL) and a
+ * YouTube or Vimeo `url` (https, see {@link isVideoLinkUrl}) both go to
+ * `onLink`: the app chooses the player. Without `onLink`, or with a refused
+ * URL, the poster is not pressable.
  */
 function Video({ block, onLink }: BlockProps<'video'>) {
   const url = block.media?.url ?? block.url;
   if (!url) return null;
+  const allowed = block.media
+    ? isSafeMediaUrl(block.media.url)
+    : isVideoLinkUrl(url);
   const play = <Text style={styles.play}>▶</Text>;
-  return onLink ? (
+  return onLink && allowed ? (
     <Pressable
       style={[styles.block, styles.poster]}
       accessibilityRole="button"

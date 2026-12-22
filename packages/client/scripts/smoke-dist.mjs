@@ -13,7 +13,16 @@ const pkg = JSON.parse(
   readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
 );
 
-for (const [name, root, commerce, identity, loyalty, notifications, wallet] of [
+for (const [
+  name,
+  root,
+  commerce,
+  identity,
+  loyalty,
+  notifications,
+  wallet,
+  content,
+] of [
   [
     'esm',
     await import('@konfiqo/client'),
@@ -22,6 +31,7 @@ for (const [name, root, commerce, identity, loyalty, notifications, wallet] of [
     await import('@konfiqo/client/loyalty'),
     await import('@konfiqo/client/notifications'),
     await import('@konfiqo/client/wallet'),
+    await import('@konfiqo/client/content'),
   ],
   [
     'cjs',
@@ -31,6 +41,7 @@ for (const [name, root, commerce, identity, loyalty, notifications, wallet] of [
     require('@konfiqo/client/loyalty'),
     require('@konfiqo/client/notifications'),
     require('@konfiqo/client/wallet'),
+    require('@konfiqo/client/content'),
   ],
 ]) {
   assert.equal(root.SDK_VERSION, pkg.version, `${name}: SDK_VERSION`);
@@ -168,6 +179,35 @@ for (const [name, root, commerce, identity, loyalty, notifications, wallet] of [
   );
   assert.ok(werr instanceof root.KonfiqoError, `${name}: WalletError base`);
 
+  // Content: one error base across entries, a guest read in plain Node
+  // (client id header, the stories envelope unwrapped).
+  const cerr = new content.ContentError(
+    'content_not_found',
+    404,
+    content.CONTENT_NOT_FOUND,
+    'm',
+  );
+  assert.ok(cerr instanceof root.KonfiqoError, `${name}: ContentError base`);
+  const csent = [];
+  const cclient = content.createContentClient({
+    clientId: '00000000-0000-4000-8000-000000000000',
+    fetch: async (url, init) => {
+      csent.push({ url: String(url), headers: init.headers });
+      return new Response(JSON.stringify({ items: [] }), { status: 200 });
+    },
+  });
+  assert.deepEqual(await cclient.stories(), []);
+  assert.equal(
+    csent[0].url,
+    'https://gateway.konfiqo.com/v1/content/stories',
+    `${name}: content url`,
+  );
+  assert.equal(
+    csent[0].headers['x-konfiqo-client'],
+    '00000000-0000-4000-8000-000000000000',
+    `${name}: content guest header`,
+  );
+
   // Notifications: one error base across entries, a guest registration in
   // plain Node (client id header, secret stored).
   const nerr = new notifications.NotificationsError(
@@ -236,6 +276,8 @@ for (const entry of [
   'notifications/index.cjs',
   'wallet/index.js',
   'wallet/index.cjs',
+  'content/index.js',
+  'content/index.cjs',
 ]) {
   assert.ok(files.includes(entry), `missing dist/${entry}`);
 }

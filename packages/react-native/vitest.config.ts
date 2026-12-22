@@ -4,6 +4,9 @@ import { defineConfig } from 'vitest/config';
 const source = (path: string) =>
   fileURLToPath(new URL(`../${path}`, import.meta.url));
 const mocks = fileURLToPath(new URL('./src/test-mocks.ts', import.meta.url));
+const reactNativeMock = fileURLToPath(
+  new URL('./src/react-native-mock.tsx', import.meta.url),
+);
 
 export default defineConfig({
   resolve: {
@@ -30,6 +33,10 @@ export default defineConfig({
         replacement: source('client/src/wallet/index.ts'),
       },
       {
+        find: /^@konfiqo\/client\/content$/,
+        replacement: source('client/src/content/index.ts'),
+      },
+      {
         find: /^@konfiqo\/client\/identity$/,
         replacement: source('client/src/identity/index.ts'),
       },
@@ -40,11 +47,13 @@ export default defineConfig({
       // The Expo modules need a native runtime; tests use in-memory mocks.
       { find: /^expo-crypto$/, replacement: mocks },
       { find: /^expo-secure-store$/, replacement: mocks },
+      // React Native's host components as DOM elements (tests under jsdom).
+      { find: /^react-native$/, replacement: reactNativeMock },
     ],
   },
   test: {
     name: 'react-native',
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.{ts,tsx}'],
     environment: 'node',
   },
 });

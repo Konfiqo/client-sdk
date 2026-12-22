@@ -48,7 +48,8 @@ for (const file of ['index.d.ts', 'index.d.cts']) {
         s === '@konfiqo/client/commerce' ||
         s === '@konfiqo/client/loyalty' ||
         s === '@konfiqo/client/notifications' ||
-        s === '@konfiqo/client/wallet',
+        s === '@konfiqo/client/wallet' ||
+        s === '@konfiqo/client/content',
       `${file}: unexpected import ${s}`,
     );
   }

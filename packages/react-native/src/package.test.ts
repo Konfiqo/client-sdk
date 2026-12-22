@@ -30,12 +30,24 @@ describe('exports', () => {
       expect(typeof mod[name], name).toBe('function');
     }
   });
+
+  it('./content exposes ContentBody, Spans and defaultBlockComponents', async () => {
+    const mod = (await import('./content')) as Record<string, unknown>;
+    expect(Object.keys(mod).sort()).toEqual([
+      'ContentBody',
+      'Spans',
+      'defaultBlockComponents',
+    ]);
+    expect(typeof mod.ContentBody).toBe('function');
+    expect(typeof mod.Spans).toBe('function');
+    expect(typeof mod.defaultBlockComponents).toBe('object');
+  });
 });
 
 describe('package.json', () => {
-  it('is @konfiqo/react-native at 0.22.1 and ships only dist, README and LICENSE', () => {
+  it('is @konfiqo/react-native at 0.23.0 and ships only dist, README and LICENSE', () => {
     expect(pkg.name).toBe('@konfiqo/react-native');
-    expect(pkg.version).toBe('0.22.1');
+    expect(pkg.version).toBe('0.23.0');
     expect(pkg.files).toEqual(['dist', 'README.md', 'LICENSE']);
     expect(pkg.sideEffects).toBe(false);
   });
@@ -51,24 +63,40 @@ describe('package.json', () => {
     ]);
   });
 
-  it('takes the client as an exact peer and the Expo modules as optional peers', () => {
+  it('takes the client as an exact peer and Expo and React Native as optional peers', () => {
     expect(pkg.peerDependencies).toEqual({
-      '@konfiqo/client': '0.22.1',
-      '@konfiqo/client-react': '0.22.1',
+      '@konfiqo/client': '0.23.0',
+      '@konfiqo/client-react': '0.23.0',
       'expo-crypto': '*',
+      'expo-image': '*',
       'expo-secure-store': '*',
+      react: '>=18',
+      'react-native': '*',
     });
     expect(pkg.peerDependenciesMeta).toEqual({
       '@konfiqo/client-react': { optional: true },
       'expo-crypto': { optional: true },
+      'expo-image': { optional: true },
       'expo-secure-store': { optional: true },
+      react: { optional: true },
+      'react-native': { optional: true },
     });
   });
 
-  it('exports exactly the root and package.json', () => {
+  it('exports exactly the root, ./content and package.json', () => {
     expect(Object.keys(pkg.exports ?? {}).sort()).toEqual([
       '.',
+      './content',
       './package.json',
     ]);
+  });
+
+  it('serves Metro the CommonJS ./content, where the optional expo-image require stays a plain require', () => {
+    const content = pkg.exports?.['./content'] as Record<string, unknown>;
+    expect(Object.keys(content)[0]).toBe('react-native');
+    expect(content['react-native']).toEqual({
+      types: './dist/content/index.d.cts',
+      default: './dist/content/index.cjs',
+    });
   });
 });

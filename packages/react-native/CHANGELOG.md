@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.23.0
+
+- New entry `@konfiqo/react-native/content`: `ContentBody` (props
+  `blocks`, `components` and `onLink`) renders a content body (`Block[]`
+  from `@konfiqo/client/content`): paragraphs, headings (role `header`), lists,
+  quotes, images (`alt` as the accessibility label), videos as a
+  tap-to-play poster, dividers and embeds by name (an unknown name renders
+  nothing). Every block component can be replaced through `components`;
+  `Spans` renders spans and `defaultBlockComponents` holds the defaults for
+  your own components.
+- Images use `expo-image` when the app has it, otherwise the React Native
+  `Image`. The `react-native` export condition gives Metro the CommonJS
+  build, where the optional `expo-image` `require` stays as written.
+- Links and videos only call `onLink(url)`; nothing is opened by the SDK.
+  Link spans with the schemes `javascript`, `data`, `vbscript`, `file`,
+  `blob`, `about`, `intent`, `content`, `ws`, `wss`, `ftp` or `view-source`
+  render as plain text; videos reach `onLink` only as http(s) uploads or
+  https YouTube and Vimeo URLs, and images load only http(s) media URLs.
+- New optional peer dependencies `react` (≥ 18), `react-native` and
+  `expo-image`; the root entry needs none of them. Peer dependencies
+  `@konfiqo/client` and `@konfiqo/client-react` `0.23.0`.
+
 ## 0.22.1
 
 No code changes. Peer dependencies `@konfiqo/client` and

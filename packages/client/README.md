@@ -466,14 +466,14 @@ await client.carts.setCustomer(cartId, {
   invoice: {
     kind: 'company',
     title: 'Örnek Ticaret A.Ş.',
-    taxNumber: '1234567890', // VKN; leave out to keep the one on file
+    taxNumber: '1234567890', // or a sole trader's TC kimlik no; leave out to keep the one on file
     taxOffice: 'Kadıköy',
   },
 });
 ```
 
-The cart shows the VKN only as `customer.invoice.taxNumberLast4`. When that
-is not empty, a later save may leave `taxNumber` out to keep the stored VKN.
+The cart shows the tax number only as `customer.invoice.taxNumberLast4`. When that
+is not empty, a later save may leave `taxNumber` out to keep the stored one.
 
 **KDV display.** `store.pricesIncludeTax` is `false` on a net-price store:
 show "+ KDV" next to catalog prices. The cart then adds KDV on top

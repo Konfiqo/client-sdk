@@ -606,8 +606,9 @@ export type InvoiceInput =
       /** Company title, at most 200 characters. */
       title: string;
       /**
-       * VKN: 10 digits with a valid checksum. Sealed, never returned. May be
-       * left out when the cart already has a company invoice with a VKN
+       * VKN (10 digits), or the owner's TC kimlik no (11 digits) for a sole
+       * trader, with a valid checksum. Sealed, never returned. May be left
+       * out when the cart already has a company invoice with a tax number
        * (`CartInvoice.taxNumberLast4` not empty): the stored one is kept.
        * Required otherwise (400 at `invoice.taxNumber`).
        */

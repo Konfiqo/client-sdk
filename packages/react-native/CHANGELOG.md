@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.24.0
+
+No code changes. Peer dependencies `@konfiqo/client` and
+`@konfiqo/client-react` `0.24.0`.
+
 ## 0.23.0
 
 - New entry `@konfiqo/react-native/content`: `ContentBody` (props

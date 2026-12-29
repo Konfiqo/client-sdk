@@ -1,3 +1,5 @@
+import type { AddressSource } from './address-lists';
+import { addressSource } from './address-source';
 import {
   DEFAULT_TIMEOUT_MS,
   createTransport,
@@ -176,6 +178,12 @@ export interface StorefrontClient {
    * Markdoc tree. Rejects `content_not_found` (404) for an unknown key.
    */
   getContent(key: string, options?: RequestOptions): Promise<StoreContent>;
+  /**
+   * The address lists (`/v1/address-areas`): countries, places and search, and
+   * the check of an address. One object for the client's life. Rejects when
+   * the store cannot read them; an address may then be typed and is accepted.
+   */
+  readonly addresses: AddressSource;
   /** Store information. */
   readonly store: {
     /** `GET /v1/store`: name, language, currency, logo, theme, contact, company details, shipping rules. */
@@ -572,6 +580,9 @@ export function createStorefrontClient(
     cartRequest('GET', () => cart(id), undefined, o);
 
   return {
+    addresses: addressSource((method, path, body) =>
+      request(method, () => path, body),
+    ),
     getContent: (key, o) =>
       get<StoreContent>(() => `/v1/content/${seg(key)}`, o),
     store: {

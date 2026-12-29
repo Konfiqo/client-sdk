@@ -577,6 +577,14 @@ export interface Address {
   district: string;
   /** City (il). */
   city: string;
+  /** Neighbourhood (mahalle or köy). Ask for it; a store accepts an address without one. */
+  neighborhood?: string;
+  /** Code of the city in the store's address lists (`client.addresses`). */
+  provinceCode?: string;
+  /** Code of the district in the lists. */
+  districtCode?: string;
+  /** Code of the neighbourhood in the lists; none for a typed one. */
+  neighborhoodCode?: string;
   /** Postal code (or `postalCode`). */
   zipCode?: string;
   /** Postal code (or `zipCode`). */

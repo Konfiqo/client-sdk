@@ -13,7 +13,7 @@ buyer order status and returns.
 - No browser-only code and no components that render markup: the payment
   form, the checkout challenge, store content, consent, analytics and ad
   pixels are in [`@konfiqo/web/react`](https://github.com/Konfiqo/client-sdk/tree/main/packages/web#readme).
-- No runtime dependencies. Peer dependencies: `@konfiqo/client` `0.23.0`
+- No runtime dependencies. Peer dependencies: `@konfiqo/client` `0.24.0`
   and `react` ≥ 18. Install the client yourself, so your code and this
   package share one copy (`isStorefrontError` also recognises errors from a
   second copy, but one copy keeps the bundle small and `instanceof` exact).
@@ -68,12 +68,14 @@ Each returns `{ data, error, isLoading, refetch }`. Every read has its own
 `AbortSignal`: changing a parameter or unmounting cancels the previous
 read, and a stale answer never replaces a newer one.
 
-| Hook                  | Client call             | Notes                                                                                          |
-| --------------------- | ----------------------- | ---------------------------------------------------------------------------------------------- |
-| `useStore()`          | `store.get()`           | Currency, theme, `company`, `checkoutChallenge`.                                               |
-| `useCategories()`     | `categories.list()`     | The category tree.                                                                             |
-| `useProducts(params)` | `products.list(params)` | `{ category?, q?, page?, pageSize? }`. Reads again when a value changes (not on a new object). |
-| `useProduct(slug)`    | `products.get(slug)`    | `null` / empty slug: reads nothing. Unknown slug: `error.code === 'product_not_found'`.        |
+| Hook                                | Client call             | Notes                                                                                          |
+| ----------------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------- |
+| `useStore()`                        | `store.get()`           | Currency, theme, `company`, `checkoutChallenge`.                                               |
+| `useAddressProfile(country)`        | `addresses.countries()` | How a country's addresses are asked for; null: take typed names.                               |
+| `useAddressPlaces(country, parent)` | `addresses.children()`  | The places under a place (`null`: the top level).                                              |
+| `useCategories()`                   | `categories.list()`     | The category tree.                                                                             |
+| `useProducts(params)`               | `products.list(params)` | `{ category?, q?, page?, pageSize? }`. Reads again when a value changes (not on a new object). |
+| `useProduct(slug)`                  | `products.get(slug)`    | `null` / empty slug: reads nothing. Unknown slug: `error.code === 'product_not_found'`.        |
 
 ```tsx
 function Category({ slug }: { slug: string }) {

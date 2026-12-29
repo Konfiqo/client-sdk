@@ -28,6 +28,12 @@ export function mockClient(): MockClient {
     vi.fn(() => Promise.reject(new Error('not mocked'))) as never;
   return {
     getContent: fail(),
+    addresses: {
+      countries: fail(),
+      children: fail(),
+      search: fail(),
+      check: fail(),
+    },
     store: { get: fail() },
     categories: { list: fail() },
     products: { list: fail(), get: fail() },

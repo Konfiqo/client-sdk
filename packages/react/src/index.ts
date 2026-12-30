@@ -5,6 +5,7 @@
 export { StorefrontProvider, useStorefrontClient } from './provider';
 export type { ClientConfig, StorefrontProviderProps } from './provider';
 export { useStore, useCategories, useProducts, useProduct } from './catalog';
+export { useAddressPlaces, useAddressProfile } from './use-address-lists';
 export { useResource } from './use-resource';
 export type { ResourceResult } from './use-resource';
 export { useCart, useCartStorage } from './use-cart';

@@ -30,6 +30,7 @@ export type {
   ValidationIssue,
 } from './errors';
 export type * from './models';
+export type * from './address-lists';
 export { THEME_FONTS, isKnownThemeSection } from './theme';
 export type {
   CategoryGridSection,

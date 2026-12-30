@@ -223,6 +223,10 @@ Path arguments (slugs, ids) that are empty, `.` or `..` reject with a
 | `carts.updateLine(cartId, lineId, { quantity })`                                        | `PATCH /v1/carts/:id/lines/:lineId`            | `Cart`                                                                                                                                                                                                       |
 | `carts.removeLine(cartId, lineId)`                                                      | `DELETE /v1/carts/:id/lines/:lineId`           | `Cart`                                                                                                                                                                                                       |
 | `carts.setCustomer(cartId, { email, name, surname, phone, identityNumber?, invoice? })` | `PUT /v1/carts/:id/customer`                   | `Cart`                                                                                                                                                                                                       |
+| `addresses.countries()`                                                                 | `GET /v1/address-areas/countries`              | How addresses of each country with a list are asked for                                                                                                                                                      |
+| `addresses.children(country, parent)`                                                   | `GET /v1/address-areas`                        | `Place[]` under a place (`null`: the top level)                                                                                                                                                              |
+| `addresses.search(country, text, options?)`                                             | `GET /v1/address-areas/search`                 | `PlaceMatch[]`, each with the places above it                                                                                                                                                                |
+| `addresses.check(address)`                                                              | `POST /v1/address-areas/check`                 | Whether the address may be saved, and as what                                                                                                                                                                |
 | `carts.setAddress(cartId, { shipping, billing? })`                                      | `PUT /v1/carts/:id/address`                    | `Cart`                                                                                                                                                                                                       |
 | `carts.shippingOptions(cartId)`                                                         | `GET /v1/carts/:id/shipping-options`           | `{ items: { id, priceMinor }[] }`                                                                                                                                                                            |
 | `carts.setShippingOption(cartId, optionId)`                                             | `PUT /v1/carts/:id/shipping-option`            | `Cart`                                                                                                                                                                                                       |
@@ -1376,7 +1380,7 @@ import {
 } from '@konfiqo/client';
 ```
 
-- `SDK_VERSION`: the version of this package (`'0.23.0'`).
+- `SDK_VERSION`: the version of this package (`'0.24.0'`).
 - `DEFAULT_TIMEOUT_MS`: the default per-request timeout, `15000`. The same
   binding is also exported by `@konfiqo/client/commerce`.
 - `KonfiqoError`: the base class of every error a client throws.

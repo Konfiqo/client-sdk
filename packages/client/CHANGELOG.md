@@ -6,6 +6,8 @@
   (`clientId`, and optionally `baseUrl`, `fetch`, `timeoutMs`) with `read()`,
   which answers `name`, `logoUrl` and `theme` of the app's business. Errors are
   `BrandingError` (`isBrandingError`).
+- `Store.businessTheme` (optional): the business's theme, for a store without a
+  main colour of its own.
 
 ## 0.23.0
 

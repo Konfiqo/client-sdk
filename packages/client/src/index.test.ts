@@ -3,11 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { SDK_VERSION } from './index';
 
 describe('client', () => {
-  it('SDK_VERSION matches package.json and is 0.24.0', () => {
+  it('SDK_VERSION matches package.json and is 0.25.0', () => {
     const pkg = JSON.parse(
       readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
     ) as { version: string };
     expect(SDK_VERSION).toBe(pkg.version);
-    expect(SDK_VERSION).toBe('0.24.0');
+    expect(SDK_VERSION).toBe('0.25.0');
   });
 });

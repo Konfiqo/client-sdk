@@ -224,6 +224,12 @@ export interface Store {
   logoUrl: string | null;
   /** The theme as stored (not validated); null when the store has none. */
   theme: ThemeV1 | null;
+  /**
+   * The business's own theme, a `@konfiqo/theme` document (not validated), for
+   * a store whose `theme` has no main colour; null when none was chosen.
+   * (Absent from older API versions: use your defaults.)
+   */
+  businessTheme?: Readonly<Record<string, unknown>> | null;
   /** Contact details. */
   contact: StoreContact;
   /** Company details of the seller. */

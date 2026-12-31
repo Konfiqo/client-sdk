@@ -13,9 +13,9 @@ const pkg = JSON.parse(
 };
 
 describe('package.json', () => {
-  it('is @konfiqo/client at 0.24.0 and ships only dist, README and LICENSE', () => {
+  it('is @konfiqo/client at 0.25.0 and ships only dist, README and LICENSE', () => {
     expect(pkg.name).toBe('@konfiqo/client');
-    expect(pkg.version).toBe('0.24.0');
+    expect(pkg.version).toBe('0.25.0');
     expect(pkg.files).toEqual(['dist', 'README.md', 'LICENSE']);
   });
 
@@ -23,9 +23,10 @@ describe('package.json', () => {
     expect(pkg.dependencies).toBeUndefined();
   });
 
-  it('exports exactly the root, /commerce, /content, /identity, /loyalty, /notifications, /wallet and package.json', () => {
+  it('exports exactly the root, /branding, /commerce, /content, /identity, /loyalty, /notifications, /wallet and package.json', () => {
     expect(Object.keys(pkg.exports ?? {}).sort()).toEqual([
       '.',
+      './branding',
       './commerce',
       './content',
       './identity',

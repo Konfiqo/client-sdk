@@ -22,6 +22,7 @@ for (const [
   notifications,
   wallet,
   content,
+  branding,
 ] of [
   [
     'esm',
@@ -32,6 +33,7 @@ for (const [
     await import('@konfiqo/client/notifications'),
     await import('@konfiqo/client/wallet'),
     await import('@konfiqo/client/content'),
+    await import('@konfiqo/client/branding'),
   ],
   [
     'cjs',
@@ -42,6 +44,7 @@ for (const [
     require('@konfiqo/client/notifications'),
     require('@konfiqo/client/wallet'),
     require('@konfiqo/client/content'),
+    require('@konfiqo/client/branding'),
   ],
 ]) {
   assert.equal(root.SDK_VERSION, pkg.version, `${name}: SDK_VERSION`);
@@ -207,6 +210,19 @@ for (const [
     '00000000-0000-4000-8000-000000000000',
     `${name}: content guest header`,
   );
+
+  // Branding: one error base across entries, a read in plain Node.
+  const berr = new branding.BrandingError('network_error', 0, 0, 'm');
+  assert.ok(berr instanceof root.KonfiqoError, `${name}: BrandingError base`);
+  const bclient = branding.createBrandingClient({
+    clientId: '00000000-0000-4000-8000-000000000000',
+    fetch: async () => new Response('{"name":"A","theme":null}'),
+  });
+  assert.deepEqual(await bclient.read(), {
+    name: 'A',
+    logoUrl: null,
+    theme: null,
+  });
 
   // Notifications: one error base across entries, a guest registration in
   // plain Node (client id header, secret stored).

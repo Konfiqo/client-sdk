@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.25.0
+
+- `useBranding({ client, storage?, acceptTheme?, onActive? })` for
+  `@konfiqo/client/branding`: the last seen look at once, the current one in the
+  background and on each return to the front (`branding`, `restored`, `error`,
+  `refresh`).
+- Peer dependency `@konfiqo/client` `0.25.0`.
+
 ## 0.23.0
 
 - `ContentProvider`, `useContentClient`, `useLayout`, `usePosts`,

@@ -13,7 +13,7 @@ buyer order status and returns.
 - No browser-only code and no components that render markup: the payment
   form, the checkout challenge, store content, consent, analytics and ad
   pixels are in [`@konfiqo/web/react`](https://github.com/Konfiqo/client-sdk/tree/main/packages/web#readme).
-- No runtime dependencies. Peer dependencies: `@konfiqo/client` `0.24.0`
+- No runtime dependencies. Peer dependencies: `@konfiqo/client` `0.25.0`
   and `react` ≥ 18. Install the client yourself, so your code and this
   package share one copy (`isStorefrontError` also recognises errors from a
   second copy, but one copy keeps the bundle small and `instanceof` exact).
@@ -453,6 +453,50 @@ function News() {
   read again as public without showing an error.
 - `useContentClient()` returns the provider's client. All hooks throw
   outside a `ContentProvider`.
+
+## `useBranding({ client, storage, acceptTheme, onActive })`
+
+The name, logo and theme of the app's business. The app opens with the last seen
+look, reads the current one in the background, and again each time it comes back
+to the front. On React Native:
+
+```tsx
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { AppState } from 'react-native';
+import { createBrandingClient } from '@konfiqo/client/branding';
+import { validateThemeDocument } from '@konfiqo/theme';
+
+const client = createBrandingClient({ clientId }); // create once
+
+const onActive = (listener: () => void) => {
+  const sub = AppState.addEventListener('change', (state) => {
+    if (state === 'active') listener();
+  });
+  return () => sub.remove();
+};
+
+function Root() {
+  const { branding, restored } = useBranding({
+    client,
+    storage: AsyncStorage,
+    acceptTheme: (theme) => validateThemeDocument(theme).ok,
+    onActive,
+  });
+  if (!restored) return null; // keep the splash screen
+  return <App theme={branding?.theme ?? appTheme} />;
+}
+```
+
+- `branding` is `null` while nothing is known. Its `theme` is `null` when the
+  business chose none and absent when it is not known: use the app's own.
+- `restored` turns `true` once the storage was read; it does not wait for the
+  network.
+- A failed read, or a theme `acceptTheme` refuses, leaves the look as it is;
+  `error` says why, and `refresh()` reads again.
+- `storage` has `getItem` and `setItem` as `localStorage` and AsyncStorage do.
+  The entry is per app client id, so another business's look is never used.
+  The logo is not stored: its address ends within hours.
+- Without `onActive` a web page reads again when it becomes visible.
 
 ## `useOrder(orderId, token, { pollUntilFinal })`
 

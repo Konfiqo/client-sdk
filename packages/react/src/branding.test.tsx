@@ -116,6 +116,8 @@ describe('useBranding', () => {
       expect(good.result.current.branding?.logoUrl).toBeTruthy(),
     );
     expect(good.result.current.branding?.theme).toEqual(orange);
+    // An app too old for the theme can tell why nothing changes.
+    expect(good.result.current.error?.message).toMatch(/theme/);
 
     const bad = render({
       client,
@@ -158,10 +160,54 @@ describe('useBranding', () => {
       back();
     });
     expect(client.read).toHaveBeenCalledTimes(2);
-    await act(async () => answer.resolve(acme(blue)));
-    expect(result.current.branding?.theme).toEqual(blue);
+    // The second return came during a read that may already be old: once more.
+    client.read.mockResolvedValue(acme(blue));
+    await act(async () => answer.resolve(acme(orange)));
+    await waitFor(() => expect(result.current.branding?.theme).toEqual(blue));
+    expect(client.read).toHaveBeenCalledTimes(3);
     unmount();
     expect(stop).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads once more when the app came back during a read that then failed', async () => {
+    const client = fakeClient();
+    const suspended = deferred<Branding>();
+    client.read.mockReturnValueOnce(suspended.promise);
+    let back = () => {};
+    const onActive = (listener: () => void) => {
+      back = listener;
+      return () => {};
+    };
+    const { result } = render({ client, onActive });
+    await waitFor(() => expect(client.read).toHaveBeenCalledTimes(1));
+    act(() => back());
+    await act(async () => suspended.reject(new Error('suspended')));
+    await waitFor(() => expect(result.current.branding?.theme).toEqual(orange));
+    expect(result.current.error).toBeNull();
+    expect(client.read).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not read before the storage was read', async () => {
+    const client = fakeClient();
+    client.read.mockResolvedValue({ ...acme(), name: 'Acme 2' });
+    const slow = deferred<string | null>();
+    const storage = memory();
+    storage.getItem.mockReturnValue(slow.promise);
+    let back = () => {};
+    const onActive = (listener: () => void) => {
+      back = listener;
+      return () => {};
+    };
+    const { result } = render({ client, storage, onActive });
+    await act(async () => back());
+    act(() => result.current.refresh());
+    expect(client.read).not.toHaveBeenCalled();
+    expect(result.current.restored).toBe(false);
+    await act(async () =>
+      slow.resolve(JSON.stringify({ name: 'Acme', theme: orange })),
+    );
+    await waitFor(() => expect(result.current.branding?.name).toBe('Acme 2'));
+    expect(JSON.parse(storage.values.get(KEY)!).theme).toEqual(orange);
   });
 
   it('reads again when a web page becomes visible', async () => {

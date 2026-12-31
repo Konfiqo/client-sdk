@@ -51,7 +51,10 @@ export interface UseBrandingResult {
    * screen until then, so that the app opens in the last seen colours.
    */
   restored: boolean;
-  /** Why the last read failed, or `null`; the look in use stays. */
+  /**
+   * Why the last read failed, or that `acceptTheme` refused its theme, or
+   * `null`; the look in use stays.
+   */
   error: Error | null;
   /** Reads the look again. */
   refresh(): void;
@@ -138,7 +141,9 @@ export function useBranding(options: UseBrandingOptions): UseBrandingResult {
     const controller = new AbortController();
     const { signal } = controller;
     let branding: Branding | null = null;
-    let reading = false;
+    // Not before the storage was read: what is known must not be forgotten.
+    let reading = true;
+    let again = false;
 
     const show = (error: Error | null) =>
       setState({ client, branding, restored: true, error });
@@ -152,13 +157,20 @@ export function useBranding(options: UseBrandingOptions): UseBrandingResult {
     };
 
     const read = async () => {
-      if (reading) return;
+      if (reading) {
+        // The running one may have started before the app was left.
+        again = true;
+        return;
+      }
       reading = true;
+      again = false;
       try {
         const next = await client.read({ signal });
         if (signal.aborted) return;
-        branding = follow(branding, next, latest.current.acceptTheme);
-        show(null);
+        const accept = latest.current.acceptTheme;
+        const refused = !!next.theme && !(accept?.(next.theme) ?? true);
+        branding = follow(branding, next, accept);
+        show(refused ? new Error('The app cannot use this theme') : null);
         void keep(
           JSON.stringify({ name: branding.name, theme: branding.theme }),
         );
@@ -167,6 +179,7 @@ export function useBranding(options: UseBrandingOptions): UseBrandingResult {
         show(e instanceof Error ? e : new Error(String(e)));
       } finally {
         reading = false;
+        if (again && !signal.aborted) void read();
       }
     };
 
@@ -181,6 +194,7 @@ export function useBranding(options: UseBrandingOptions): UseBrandingResult {
       const last = parse(text);
       if (last) branding = follow(null, last, latest.current.acceptTheme);
       show(null);
+      reading = false;
       await read();
     };
 

@@ -492,7 +492,7 @@ function Root() {
 - `restored` turns `true` once the storage was read; it does not wait for the
   network.
 - A failed read, or a theme `acceptTheme` refuses, leaves the look as it is;
-  `error` says why a read failed and `refresh()` reads again.
+  `error` says why, and `refresh()` reads again.
 - `storage` has `getItem` and `setItem` as `localStorage` and AsyncStorage do.
   The entry is per app client id, so another business's look is never used.
   The logo is not stored: its address ends within hours.

@@ -80,6 +80,12 @@ export type {
   UseWalletMovementsResult,
   UseWalletTopupResult,
 } from './wallet';
+export { useBranding } from './branding';
+export type {
+  BrandingStorage,
+  UseBrandingOptions,
+  UseBrandingResult,
+} from './branding';
 export {
   ContentProvider,
   useContentClient,

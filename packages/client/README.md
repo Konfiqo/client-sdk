@@ -25,6 +25,7 @@ npm install @konfiqo/client
 | `@konfiqo/client/wallet`        | The signed-in customer's wallet through the app gateway (`createWalletClient`): balances, history, receipts and card top-ups, `WalletError`.                                           |
 | `@konfiqo/client/notifications` | Push device registration, topics, inbox and marketing consent through the app gateway, for guests and signed-in customers (`createNotificationsClient`), `NotificationsError`.         |
 | `@konfiqo/client/content`       | An app's published content through the app gateway, for guests and signed-in customers (`createContentClient`): layouts, posts, pages, stories, banner slots, preview, `ContentError`. |
+| `@konfiqo/client/branding`      | The name, logo and theme of the app's business through the app gateway, before anyone signs in (`createBrandingClient`), `BrandingError`.                                              |
 | `@konfiqo/client`               | `SDK_VERSION`, `DEFAULT_TIMEOUT_MS`, the base error `KonfiqoError`, the request core (`createTransport`) and the end-user session (`createSession`, DPoP, tokens).                     |
 
 Browser-only helpers (presenting payment, the checkout challenge) are in
@@ -1305,6 +1306,30 @@ await notifications.setConsents({ email: true, textVersion: 'v3' });
   | `220305003` | `consent_write_refused`        | The store refused the consent change (502).           |
   | `220909001` | `internal_error`               | The notifications service failed (500).               |
 
+## Branding
+
+`@konfiqo/client/branding` reads the public look of the business an app belongs
+to from the app gateway (`/v1/branding`), as it was set in the panel. It needs
+no signed-in customer.
+
+```ts
+import { createBrandingClient } from '@konfiqo/client/branding';
+
+const branding = createBrandingClient({ clientId }); // the app client id
+const { name, logoUrl, theme } = await branding.read();
+```
+
+- `theme` is a `@konfiqo/theme` document, unchecked: pass it to
+  `validateThemeDocument`. `null` means the business chose none (use the
+  app's own); absent means it is not known right now (keep the one in use).
+- `logoUrl` is a signed address that stops working within hours: do not
+  store it.
+- A failure is a `BrandingError` (`isBrandingError`), for example
+  `upstream_unavailable` (503) while the business's look is not known yet.
+
+`useBranding` of `@konfiqo/client-react` keeps the last seen look and reads it
+again when the app comes back to the front.
+
 ## Content
 
 `@konfiqo/client/content` reads an app's published content from the app
@@ -1380,7 +1405,7 @@ import {
 } from '@konfiqo/client';
 ```
 
-- `SDK_VERSION`: the version of this package (`'0.24.0'`).
+- `SDK_VERSION`: the version of this package (`'0.25.0'`).
 - `DEFAULT_TIMEOUT_MS`: the default per-request timeout, `15000`. The same
   binding is also exported by `@konfiqo/client/commerce`.
 - `KonfiqoError`: the base class of every error a client throws.

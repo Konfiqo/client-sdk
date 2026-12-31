@@ -9,7 +9,8 @@
       "@konfiqo/client/loyalty": ["../client/src/loyalty/index.ts"],
       "@konfiqo/client/notifications": ["../client/src/notifications/index.ts"],
       "@konfiqo/client/wallet": ["../client/src/wallet/index.ts"],
-      "@konfiqo/client/content": ["../client/src/content/index.ts"]
+      "@konfiqo/client/content": ["../client/src/content/index.ts"],
+      "@konfiqo/client/branding": ["../client/src/branding/index.ts"]
     }
   },
   "include": ["src", "tsup.config.ts", "vitest.config.ts"]

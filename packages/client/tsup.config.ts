@@ -9,6 +9,7 @@ export default defineConfig({
     'notifications/index': 'src/notifications/index.ts',
     'wallet/index': 'src/wallet/index.ts',
     'content/index': 'src/content/index.ts',
+    'branding/index': 'src/branding/index.ts',
   },
   format: ['esm', 'cjs'],
   dts: true,

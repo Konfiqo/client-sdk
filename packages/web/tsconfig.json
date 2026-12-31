@@ -11,6 +11,7 @@
       "@konfiqo/client/notifications": ["../client/src/notifications/index.ts"],
       "@konfiqo/client/wallet": ["../client/src/wallet/index.ts"],
       "@konfiqo/client/content": ["../client/src/content/index.ts"],
+      "@konfiqo/client/branding": ["../client/src/branding/index.ts"],
       "@konfiqo/client-react": ["../react/src/index.ts"],
       "@konfiqo/web": ["./src/index.ts"]
     }

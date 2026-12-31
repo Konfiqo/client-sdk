@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.25.0
+
+- New entry `@konfiqo/client/branding`: `createBrandingClient(options)`
+  (`clientId`, and optionally `baseUrl`, `fetch`, `timeoutMs`) with `read()`,
+  which answers `name`, `logoUrl` and `theme` of the app's business. Errors are
+  `BrandingError` (`isBrandingError`).
+
 ## 0.23.0
 
 An app's published content through the app gateway.

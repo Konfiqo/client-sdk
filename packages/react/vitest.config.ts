@@ -29,6 +29,10 @@ export default defineConfig({
         replacement: source('client/src/wallet/index.ts'),
       },
       {
+        find: /^@konfiqo\/client\/branding$/,
+        replacement: source('client/src/branding/index.ts'),
+      },
+      {
         find: /^@konfiqo\/client\/content$/,
         replacement: source('client/src/content/index.ts'),
       },

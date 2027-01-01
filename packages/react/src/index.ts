@@ -56,6 +56,7 @@ export {
   NotificationsProvider,
   useNotificationsClient,
   useInbox,
+  useUnreadCount,
   useTopics,
   useMessageConsents,
 } from './notifications';
@@ -63,6 +64,7 @@ export type {
   NotificationsDeviceStatus,
   NotificationsProviderProps,
   UseInboxResult,
+  UseUnreadCountResult,
   UseTopicsResult,
   UseMessageConsentsResult,
 } from './notifications';

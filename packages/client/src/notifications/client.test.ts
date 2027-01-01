@@ -305,7 +305,8 @@ describe('device_unknown recovery', () => {
       notifications.inbox(),
       notifications.inbox(),
     ]);
-    expect(results).toEqual([{ items: [] }, { items: [] }, { items: [] }]);
+    const empty = { items: [], unread: null };
+    expect(results).toEqual([empty, empty, empty]);
     // The first registration and exactly one re-registration.
     expect(registers).toBe(2);
   });
@@ -447,6 +448,7 @@ describe('routes', () => {
           read: false,
         },
       ],
+      unread: 1,
     };
     const { notifications, calls } = setup(() => json(page), {
       secret: SECRET,
@@ -511,6 +513,22 @@ describe('routes', () => {
       key: 'invalid_response',
       code: 210105002,
     });
+  });
+
+  it('an inbox page carries the unread total, or null without a usable one', async () => {
+    for (const [sent, unread] of [
+      [{ unread: 3 }, 3],
+      [{ unread: 0 }, 0],
+      [{}, null],
+      [{ unread: '3' }, null],
+      [{ unread: -1 }, null],
+      [{ unread: 1.5 }, null],
+    ] as const) {
+      const { notifications } = setup(() => json({ items: [], ...sent }), {
+        secret: SECRET,
+      });
+      expect(await notifications.inbox()).toEqual({ items: [], unread });
+    }
   });
 
   it('inbox without before sends no query', async () => {

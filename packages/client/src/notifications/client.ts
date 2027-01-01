@@ -109,6 +109,11 @@ export interface NotificationsInboxItem {
  */
 export interface NotificationsInboxPage {
   items: NotificationsInboxItem[];
+  /**
+   * How many items of the whole inbox are unread, the same on every page;
+   * `null` from a service that does not send it.
+   */
+  unread: number | null;
 }
 
 /** Parameters of {@link NotificationsClient.inbox}. */
@@ -492,7 +497,7 @@ export function createNotificationsClient(
         before !== undefined
           ? `?${new URLSearchParams({ before }).toString()}`
           : '';
-      const page = await deviceCall<{ items?: unknown }>(
+      const page = await deviceCall<{ items?: unknown; unread?: unknown }>(
         'GET',
         () => `/v1/notifications/inbox${qs}`,
         undefined,
@@ -528,6 +533,10 @@ export function createNotificationsClient(
           }
           return { ...item, topic } as unknown as NotificationsInboxItem;
         }),
+        unread:
+          Number.isSafeInteger(page.unread) && (page.unread as number) >= 0
+            ? (page.unread as number)
+            : null,
       };
     },
 

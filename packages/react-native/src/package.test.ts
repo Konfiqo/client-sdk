@@ -45,9 +45,9 @@ describe('exports', () => {
 });
 
 describe('package.json', () => {
-  it('is @konfiqo/react-native at 0.25.0 and ships only dist, README and LICENSE', () => {
+  it('is @konfiqo/react-native at 0.26.0 and ships only dist, README and LICENSE', () => {
     expect(pkg.name).toBe('@konfiqo/react-native');
-    expect(pkg.version).toBe('0.25.0');
+    expect(pkg.version).toBe('0.26.0');
     expect(pkg.files).toEqual(['dist', 'README.md', 'LICENSE']);
     expect(pkg.sideEffects).toBe(false);
   });
@@ -65,8 +65,8 @@ describe('package.json', () => {
 
   it('takes the client as an exact peer and Expo and React Native as optional peers', () => {
     expect(pkg.peerDependencies).toEqual({
-      '@konfiqo/client': '0.25.0',
-      '@konfiqo/client-react': '0.25.0',
+      '@konfiqo/client': '0.26.0',
+      '@konfiqo/client-react': '0.26.0',
       'expo-crypto': '*',
       'expo-image': '*',
       'expo-secure-store': '*',

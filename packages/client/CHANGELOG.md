@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.26.0
+
+- `NotificationsInboxPage.unread`: how many items of the whole inbox are
+  unread, the same on every page; `null` from a service that does not send it.
+
 ## 0.25.0
 
 - New entry `@konfiqo/client/branding`: `createBrandingClient(options)`

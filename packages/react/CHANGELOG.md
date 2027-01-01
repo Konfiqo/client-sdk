@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.26.0
+
+- `useUnreadCount()` (`count`, `refresh`): the unread total for a bell or a
+  badge, shared by every use and kept in step with `useInbox()` and
+  `useTopics()`.
+- Peer dependency `@konfiqo/client` `0.26.0`.
+
 ## 0.25.0
 
 - `useBranding({ client, storage?, acceptTheme?, onActive? })` for

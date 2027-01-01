@@ -13,7 +13,7 @@ buyer order status and returns.
 - No browser-only code and no components that render markup: the payment
   form, the checkout challenge, store content, consent, analytics and ad
   pixels are in [`@konfiqo/web/react`](https://github.com/Konfiqo/client-sdk/tree/main/packages/web#readme).
-- No runtime dependencies. Peer dependencies: `@konfiqo/client` `0.25.0`
+- No runtime dependencies. Peer dependencies: `@konfiqo/client` `0.26.0`
   and `react` ≥ 18. Install the client yourself, so your code and this
   package share one copy (`isStorefrontError` also recognises errors from a
   second copy, but one copy keeps the bundle small and `instanceof` exact).
@@ -365,7 +365,7 @@ function Balance() {
 - `useWalletClient()` returns the provider's client. All hooks throw outside
   a `WalletProvider`.
 
-## `NotificationsProvider`, `useInbox()`, `useTopics()` and `useMessageConsents()`
+## `NotificationsProvider`, `useInbox()`, `useUnreadCount()`, `useTopics()` and `useMessageConsents()`
 
 ```tsx
 import { createNotificationsClient } from '@konfiqo/client/notifications';
@@ -383,6 +383,11 @@ const notifications = createNotificationsClient({
 function Inbox() {
   const { items, status, error, hasMore, loadMore, refresh, markRead } =
     useInbox();
+  // …
+}
+
+function Bell() {
+  const { count, refresh } = useUnreadCount(); // null while not known
   // …
 }
 
@@ -407,6 +412,12 @@ function MessagePreferences() {
   while the first page is read again). `markRead(id)` marks the item read
   and shows it read. Under a `SessionProvider` it waits for the session, and
   clears the list and reads again when the customer changes or signs out.
+- `useUnreadCount()` tells how many items of the inbox are unread. It reads
+  once for all its uses, again when the customer changes, and follows
+  `useInbox()` (a page it reads, an item it marks read) and
+  `setTopics()`. Call `refresh()` when the app comes back to the front, when a
+  push arrives and after `client.refresh()`. A failed read leaves the count;
+  `count` is `null` while it is not known.
 - `useTopics()` reads the topics; `setTopics(keys)` makes the subscriptions
   exactly `keys` and shows them (it rejects, keeping the topics, when the
   service refuses).
@@ -419,7 +430,7 @@ function MessagePreferences() {
   `useInbox()` re-reads by itself on a session change under a
   `SessionProvider`, but personal items only appear once the device is
   linked, so call its `refresh()` after `client.refresh()` resolves.
-- `useNotificationsClient()` returns the provider's client. All four hooks
+- `useNotificationsClient()` returns the provider's client. All five hooks
   throw outside a `NotificationsProvider`.
 
 ## `ContentProvider`, the content hooks and `usePreview()`

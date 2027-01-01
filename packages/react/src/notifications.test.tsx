@@ -16,6 +16,7 @@ import {
   useMessageConsents,
   useNotificationsClient,
   useTopics,
+  useUnreadCount,
 } from './notifications';
 import { SessionProvider, useSession } from './use-session';
 import { deferred } from './test-utils';
@@ -235,6 +236,109 @@ describe('useInbox', () => {
     expect(result.current.status).toBe('loading');
     await act(async () => second.resolve({ items: [item(2)] }));
     expect(result.current.items.map((i) => i.id)).toEqual(['i-2']);
+  });
+});
+
+describe('useUnreadCount', () => {
+  const page = (
+    unread: number | null,
+    items: NotificationsInboxItem[] = [],
+  ) => ({
+    items,
+    unread,
+  });
+
+  it('is null until the first read answers; several counters read once', async () => {
+    const client = fakeClient();
+    client.inbox.mockResolvedValue(page(3));
+    const { result } = renderHook(
+      () => [useUnreadCount(), useUnreadCount()] as const,
+      { wrapper: plain(client) },
+    );
+    expect(result.current[0].count).toBeNull();
+    await waitFor(() => expect(result.current[0].count).toBe(3));
+    expect(result.current[1].count).toBe(3);
+    expect(client.inbox).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes the total of a page the inbox reads', async () => {
+    const client = fakeClient();
+    client.inbox.mockResolvedValue(page(1));
+    const { result } = renderHook(
+      () => ({ unread: useUnreadCount(), inbox: useInbox() }),
+      { wrapper: plain(client) },
+    );
+    await waitFor(() => expect(result.current.unread.count).toBe(1));
+    client.inbox.mockResolvedValue(page(6));
+    await act(() => result.current.inbox.refresh());
+    expect(result.current.unread.count).toBe(6);
+    // A service that does not send it leaves the count.
+    client.inbox.mockResolvedValue(page(null));
+    await act(() => result.current.inbox.refresh());
+    expect(result.current.unread.count).toBe(6);
+  });
+
+  it('marking an unread item read lowers the count once, a read one not', async () => {
+    const client = fakeClient();
+    client.markRead.mockResolvedValue(undefined);
+    client.inbox.mockResolvedValue(page(2, [item(1), item(2), item(3, true)]));
+    const { result } = renderHook(
+      () => ({ unread: useUnreadCount(), inbox: useInbox() }),
+      { wrapper: plain(client) },
+    );
+    await waitFor(() => expect(result.current.inbox.status).toBe('ready'));
+    await waitFor(() => expect(result.current.unread.count).toBe(2));
+    await act(() => result.current.inbox.markRead('i-1'));
+    expect(result.current.unread.count).toBe(1);
+    await act(() => result.current.inbox.markRead('i-1'));
+    await act(() => result.current.inbox.markRead('i-3'));
+    expect(result.current.unread.count).toBe(1);
+  });
+
+  it('the newest read wins over one that answers late', async () => {
+    const client = fakeClient();
+    const slow = deferred<ReturnType<typeof page>>();
+    client.inbox.mockReturnValueOnce(slow.promise).mockResolvedValue(page(5));
+    const { result } = renderHook(() => useUnreadCount(), {
+      wrapper: plain(client),
+    });
+    await act(() => result.current.refresh());
+    expect(result.current.count).toBe(5);
+    await act(async () => slow.resolve(page(9)));
+    expect(result.current.count).toBe(5);
+  });
+
+  it('a failed read keeps the count and does not reject; an unknown device has none', async () => {
+    const client = fakeClient();
+    client.inbox
+      .mockResolvedValueOnce(page(4))
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockRejectedValueOnce(deviceUnknown());
+    const { result } = renderHook(() => useUnreadCount(), {
+      wrapper: plain(client),
+    });
+    await waitFor(() => expect(result.current.count).toBe(4));
+    await act(() => result.current.refresh());
+    expect(result.current.count).toBe(4);
+    await act(() => result.current.refresh());
+    expect(result.current.count).toBeNull();
+  });
+
+  it('a customer who signs out leaves no count behind', async () => {
+    const client = fakeClient();
+    const next = deferred<ReturnType<typeof page>>();
+    client.inbox.mockResolvedValueOnce(page(7)).mockReturnValue(next.promise);
+    const { Wrapper, adapter } = sessionWrapper(client, { sub: 's', cid: 'a' });
+    const { result } = renderHook(
+      () => ({ unread: useUnreadCount(), session: useSession() }),
+      { wrapper: Wrapper },
+    );
+    await waitFor(() => expect(result.current.unread.count).toBe(7));
+    adapter.current = null;
+    await act(() => result.current.session.refresh());
+    expect(result.current.unread.count).toBeNull();
+    await act(async () => next.resolve(page(1)));
+    expect(result.current.unread.count).toBe(1);
   });
 });
 

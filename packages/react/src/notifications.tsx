@@ -5,8 +5,10 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from 'react';
 import {
@@ -20,6 +22,7 @@ import {
   type NotificationsTopic,
 } from '@konfiqo/client/notifications';
 import { useOptionalSession } from './use-session';
+import { createUnreadStore, type UnreadStore } from './unread-count';
 
 /** Props of {@link NotificationsProvider}. */
 export interface NotificationsProviderProps {
@@ -33,18 +36,20 @@ export interface NotificationsProviderProps {
 }
 
 const NotificationsContext = createContext<NotificationsClient | null>(null);
+const UnreadContext = createContext<UnreadStore | null>(null);
 
 /**
  * Makes a notifications client available to {@link useInbox},
- * {@link useTopics} and {@link useMessageConsents}.
+ * {@link useUnreadCount}, {@link useTopics} and {@link useMessageConsents}.
  */
 export function NotificationsProvider({
   client,
   children,
 }: NotificationsProviderProps) {
+  const unread = useMemo(() => createUnreadStore(client), [client]);
   return (
     <NotificationsContext.Provider value={client}>
-      {children}
+      <UnreadContext.Provider value={unread}>{children}</UnreadContext.Provider>
     </NotificationsContext.Provider>
   );
 }
@@ -62,6 +67,11 @@ export function useNotificationsClient(): NotificationsClient {
     );
   }
   return client;
+}
+
+function useUnreadStore(): UnreadStore {
+  useNotificationsClient(); // the one error of a missing provider
+  return useContext(UnreadContext) as UnreadStore;
 }
 
 function toError(e: unknown): Error {
@@ -141,6 +151,7 @@ const INBOX_LOADING: InboxState = {
  */
 export function useInbox(): UseInboxResult {
   const client = useNotificationsClient();
+  const unread = useUnreadStore();
   const [state, setState] = useState<InboxState>(INBOX_LOADING);
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -170,6 +181,7 @@ export function useInbox(): UseInboxResult {
       const page = await client.inbox({});
       if (!alive.current || mine !== seq.current) return;
       refreshing.current = false;
+      unread.told(cid, page.unread);
       setState({
         items: page.items,
         status: 'ready',
@@ -191,7 +203,7 @@ export function useInbox(): UseInboxResult {
         error,
       }));
     }
-  }, [client, gate, cid]);
+  }, [client, unread, gate, cid]);
 
   useEffect(() => {
     alive.current = true;
@@ -220,6 +232,7 @@ export function useInbox(): UseInboxResult {
       const page = await client.inbox({ before: last.at });
       if (!alive.current || mine !== seq.current) return;
       busy.current = false;
+      unread.told(cid, page.unread);
       const now = stateRef.current.items;
       if (now[now.length - 1] !== last) return;
       setState((s) => ({
@@ -239,23 +252,61 @@ export function useInbox(): UseInboxResult {
       const error = toError(e);
       setState((s) => ({ ...s, error, loadingMore: false }));
     }
-  }, [client]);
+  }, [client, unread, cid]);
 
   const markRead = useCallback(
     async (id: string) => {
       await client.markRead(id);
+      const read = (items: NotificationsInboxItem[]) =>
+        items.map((i) => (i.id === id && !i.read ? { ...i, read: true } : i));
+      const shown = stateRef.current;
+      if (shown.items.some((i) => i.id === id && !i.read)) {
+        // Now, not at the next render: marked twice, it counts once.
+        stateRef.current = { ...shown, items: read(shown.items) };
+        unread.lower(cid);
+      }
       if (!alive.current) return;
-      setState((s) => ({
-        ...s,
-        items: s.items.map((i) =>
-          i.id === id && !i.read ? { ...i, read: true } : i,
-        ),
-      }));
+      setState((s) => ({ ...s, items: read(s.items) }));
     },
-    [client],
+    [client, unread, cid],
   );
 
   return { ...state, loadMore, refresh, markRead };
+}
+
+/** What {@link useUnreadCount} returns. */
+export interface UseUnreadCountResult {
+  /**
+   * How many items of this device's inbox are unread; `null` while it is not
+   * known (before the first answer, for a device that is not registered, and
+   * from a service that does not send it).
+   */
+  count: number | null;
+  /** Reads it again. Does not reject: a failed read leaves the count. */
+  refresh(): Promise<void>;
+}
+
+/**
+ * The unread count for a bell or a badge. Every use under one
+ * `NotificationsProvider` shares it, and so does {@link useInbox}: a page it
+ * reads and an item it marks read change the count. Under a
+ * `SessionProvider` it waits for the session and is read again when the
+ * customer changes or signs out.
+ */
+export function useUnreadCount(): UseUnreadCountResult {
+  const store = useUnreadStore();
+  const session = useOptionalSession();
+  const waiting = session?.status === 'loading';
+  const cid = session?.cid ?? null;
+  const state = useSyncExternalStore(store.subscribe, store.get, store.get);
+  useEffect(() => {
+    if (!waiting) store.start(cid);
+  }, [store, waiting, cid]);
+  return {
+    // Never the count of the customer before.
+    count: !waiting && state.scope === cid ? state.count : null,
+    refresh: store.refresh,
+  };
 }
 
 /** What {@link useTopics} returns. */
@@ -283,6 +334,7 @@ interface TopicsState {
 /** This device's topics and subscriptions (guest or signed in). */
 export function useTopics(): UseTopicsResult {
   const client = useNotificationsClient();
+  const unread = useUnreadStore();
   const [state, setState] = useState<TopicsState>({
     topics: [],
     status: 'loading',
@@ -323,6 +375,8 @@ export function useTopics(): UseTopicsResult {
   const setTopics = useCallback(
     async (keys: string[]) => {
       await client.setTopics(keys);
+      // Other topics, other items to count.
+      void unread.refresh();
       if (!alive.current) return;
       // A read in flight would show the old subscriptions.
       ++seq.current;
@@ -332,7 +386,7 @@ export function useTopics(): UseTopicsResult {
         topics: s.topics.map((t) => ({ ...t, subscribed: on.has(t.key) })),
       }));
     },
-    [client],
+    [client, unread],
   );
 
   return { ...state, refresh, setTopics };

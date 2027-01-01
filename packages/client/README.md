@@ -1231,7 +1231,7 @@ if ((await deviceStore.get()) === null) {
 const topics = await notifications.topics(); // [{ key, label, subscribed }]
 await notifications.setTopics(['news']); // exactly these subscriptions
 
-let page = await notifications.inbox(); // { items }, newest first
+let page = await notifications.inbox(); // { items, unread }, newest first
 const older = page.items.at(-1);
 if (older) page = await notifications.inbox({ before: older.at });
 await notifications.markRead(page.items[0]!.id);
@@ -1275,7 +1275,9 @@ await notifications.setConsents({ email: true, textVersion: 'v3' });
   `topic` (the topic key of a topic item, `null` for a personal one, and
   `null` when an older service leaves it out), `title`, `body`, `link` (or
   `null`), `at` and `read`. A `topic` that is neither a string nor `null`
-  rejects `invalid_response`. A guest sees the items of their subscribed
+  rejects `invalid_response`. `unread` of the page is the total of the whole
+  inbox, the same on every page (`null` when an older service leaves it out).
+  A guest sees the items of their subscribed
   topics of the last 30 days, a signed-in customer also their own items
   (once the device is linked).
 - **Consent.** `setConsents({ email?, sms?, whatsapp?, push?, textVersion })`
@@ -1405,7 +1407,7 @@ import {
 } from '@konfiqo/client';
 ```
 
-- `SDK_VERSION`: the version of this package (`'0.25.0'`).
+- `SDK_VERSION`: the version of this package (`'0.26.0'`).
 - `DEFAULT_TIMEOUT_MS`: the default per-request timeout, `15000`. The same
   binding is also exported by `@konfiqo/client/commerce`.
 - `KonfiqoError`: the base class of every error a client throws.

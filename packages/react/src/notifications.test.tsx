@@ -308,6 +308,60 @@ describe('useUnreadCount', () => {
     expect(result.current.count).toBe(5);
   });
 
+  it('an inbox page asked for before a newer read does not win', async () => {
+    const client = fakeClient();
+    client.inbox.mockResolvedValue(page(0));
+    const { result } = renderHook(
+      () => ({ unread: useUnreadCount(), inbox: useInbox() }),
+      { wrapper: plain(client) },
+    );
+    await waitFor(() => expect(result.current.unread.count).toBe(0));
+    const slow = deferred<ReturnType<typeof page>>();
+    client.inbox.mockReturnValueOnce(slow.promise).mockResolvedValue(page(1));
+    await act(async () => void result.current.inbox.refresh());
+    await act(() => result.current.unread.refresh());
+    await act(async () => slow.resolve(page(0)));
+    expect(result.current.unread.count).toBe(1);
+  });
+
+  it('an inbox page asked for earlier does not hold up a newer read', async () => {
+    const client = fakeClient();
+    client.inbox.mockResolvedValue(page(0));
+    const { result } = renderHook(
+      () => ({ unread: useUnreadCount(), inbox: useInbox() }),
+      { wrapper: plain(client) },
+    );
+    await waitFor(() => expect(result.current.unread.count).toBe(0));
+    const older = deferred<ReturnType<typeof page>>();
+    const newer = deferred<ReturnType<typeof page>>();
+    client.inbox
+      .mockReturnValueOnce(older.promise)
+      .mockReturnValueOnce(newer.promise);
+    await act(async () => void result.current.inbox.refresh());
+    await act(async () => void result.current.unread.refresh());
+    await act(async () => older.resolve(page(0)));
+    await act(async () => newer.resolve(page(1)));
+    expect(result.current.unread.count).toBe(1);
+  });
+
+  it('an inbox page asked for before an item was read does not bring it back', async () => {
+    const client = fakeClient();
+    client.markRead.mockResolvedValue(undefined);
+    client.inbox.mockResolvedValue(page(1, [item(1)]));
+    const { result } = renderHook(
+      () => ({ unread: useUnreadCount(), inbox: useInbox() }),
+      { wrapper: plain(client) },
+    );
+    await waitFor(() => expect(result.current.unread.count).toBe(1));
+    await waitFor(() => expect(result.current.inbox.status).toBe('ready'));
+    const slow = deferred<ReturnType<typeof page>>();
+    client.inbox.mockReturnValueOnce(slow.promise);
+    await act(async () => void result.current.inbox.refresh());
+    await act(() => result.current.inbox.markRead('i-1'));
+    await act(async () => slow.resolve(page(1, [item(1)])));
+    expect(result.current.unread.count).toBe(0);
+  });
+
   it('a failed read keeps the count and does not reject; an unknown device has none', async () => {
     const client = fakeClient();
     client.inbox

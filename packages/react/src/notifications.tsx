@@ -178,10 +178,11 @@ export function useInbox(): UseInboxResult {
     }
     refreshing.current = true;
     try {
+      const asked = unread.asked();
       const page = await client.inbox({});
       if (!alive.current || mine !== seq.current) return;
       refreshing.current = false;
-      unread.told(cid, page.unread);
+      unread.told(asked, cid, page.unread);
       setState({
         items: page.items,
         status: 'ready',
@@ -229,10 +230,11 @@ export function useInbox(): UseInboxResult {
     busy.current = true;
     setState((s) => ({ ...s, loadingMore: true }));
     try {
+      const asked = unread.asked();
       const page = await client.inbox({ before: last.at });
       if (!alive.current || mine !== seq.current) return;
       busy.current = false;
-      unread.told(cid, page.unread);
+      unread.told(asked, cid, page.unread);
       const now = stateRef.current.items;
       if (now[now.length - 1] !== last) return;
       setState((s) => ({
